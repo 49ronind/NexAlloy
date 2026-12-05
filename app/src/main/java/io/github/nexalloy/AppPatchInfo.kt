@@ -7,8 +7,7 @@ import io.github.nexalloy.morphe.reddit.RedditPatches
 import io.github.nexalloy.morphe.newx.NewXPatches
 import io.github.nexalloy.morphe.youtube.YouTubePatches
 import io.github.nexalloy.revanced.googlephotos.GooglePhotosPatches
-import io.github.nexalloy.revanced.instagram.InstagramPatches
-import io.github.nexalloy.revanced.threads.ThreadsPatches
+import io.github.nexalloy.revanced.meta.MetaPatches
 import io.github.nexalloy.okish.morphe.moviebox.MovieBoxPatches
 import io.github.nexalloy.rushiranpise.morphe.dramabox.DramaBoxPatches
 import io.github.nexalloy.rushiranpise.morphe.adguard.AdGuardPatches
@@ -39,8 +38,8 @@ val appPatchConfigurations: List<AppPatchInfo> = listOf(
     AppPatchInfo("Reddit", "com.reddit.frontpage", RedditPatches),
     AppPatchInfo("Google Photos", "com.google.android.apps.photos", GooglePhotosPatches),
     AppPatchInfo("Photomath", "com.microblink.photomath", PhotomathPatches),
-    AppPatchInfo("Instagram", "com.instagram.android", InstagramPatches),
-    AppPatchInfo("Threads", "com.instagram.barcelona", ThreadsPatches),
+    AppPatchInfo("Instagram", "com.instagram.android", MetaPatches),
+    AppPatchInfo("Threads", "com.instagram.barcelona", MetaPatches),
     AppPatchInfo("Strava", "com.strava", StravaPatches),
     AppPatchInfo("AllTrails", "com.alltrails.alltrails", AllTrailsPatches),
     AppPatchInfo("SoundCloud", SOUNDCLOUD_PACKAGE_NAME, SoundCloudPatches),
