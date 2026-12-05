@@ -1,6 +1,14 @@
 package io.github.nexalloy.sysadmindoc.hushfeed.tiktok.playback
 
+import android.media.MediaCodec
+import android.media.MediaFormat
+import android.os.Build
+import de.robv.android.xposed.XC_MethodHook
+import de.robv.android.xposed.XposedBridge
+import io.github.nexalloy.callMethodOrNull
 import io.github.nexalloy.patch
+import org.json.JSONArray
+import org.json.JSONObject
 
 val ShowSeekbar = patch(
     name = "Show progress bar",
@@ -40,6 +48,172 @@ val StopVideoLooping = patch(
             before { param ->
                 param.args[0] = false
             }
+        }
+    }
+}
+
+val PlayOriginalAudio = patch(
+    name = "Play original audio",
+    description = "Disables TikTok AI auto-dubbing tracks, dubbed video copies, and automatic dubbed audio stream switching (HushFeed).",
+    use = false,
+) {
+    runCatching {
+        AudioGetTtsInfosFingerprint.hookMethod {
+            before { param ->
+                param.result = null
+            }
+        }
+    }
+    runCatching {
+        AwemeGetTranslatedVideoFingerprint.hookMethod {
+            before { param ->
+                param.result = null
+            }
+        }
+    }
+    runCatching {
+        AudioLanguageSwitchFingerprint.hookMethod {
+            before { param ->
+                param.result = null
+            }
+        }
+    }
+}
+
+private object SdrPlaybackHelper {
+    private const val TRANSFER_REQUEST = "color-transfer-request"
+    private const val COLOR_TRANSFER_SDR_VIDEO = 3
+
+    private fun isHdrGear(gear: Any?): Boolean {
+        if (gear == null) return false
+        val type = gear.callMethodOrNull("getHdrType")
+        if (type is Int) return type != 0
+        return gear.callMethodOrNull("isHdr") == true
+    }
+
+    fun dropHdrGears(original: List<*>?): List<*>? {
+        if (original == null || original.size < 2) return original
+        val sdr = original.filter { !isHdrGear(it) }
+        return if (sdr.isNotEmpty() && sdr.size < original.size) sdr else original
+    }
+
+    private fun hdrType(variant: Any?): Long {
+        val value = when (variant) {
+            is JSONObject -> variant.opt("hdr_type")
+            is Map<*, *> -> variant["hdr_type"]
+            else -> null
+        }
+        return when (value) {
+            is Number -> value.toLong()
+            is String -> value.trim().toLongOrNull() ?: 0L
+            else -> 0L
+        }
+    }
+
+    private fun sdrVariants(variants: List<*>?): List<Any?>? {
+        if (variants == null || variants.size < 2) return null
+        val sdr = variants.filter { hdrType(it) == 0L }
+        return if (sdr.isNotEmpty() && sdr.size < variants.size) sdr else null
+    }
+
+    fun filterModelMap(original: Map<*, *>?): Map<*, *>? {
+        if (original == null) return null
+        val raw = original["dynamic_video"] as? Map<*, *> ?: return original
+        val list = raw["dynamic_video_list"] as? List<*> ?: return original
+        val sdr = sdrVariants(list) ?: return original
+        val dynamic = LinkedHashMap<Any?, Any?>(raw).apply { put("dynamic_video_list", sdr) }
+        return LinkedHashMap<Any?, Any?>(original).apply { put("dynamic_video", dynamic) }
+    }
+
+    fun filterModelJson(original: String?): String? {
+        if (original == null || !original.contains("hdr_type")) return original
+        return runCatching {
+            val root = JSONObject(original)
+            val dynamic = root.optJSONObject("dynamic_video") ?: return original
+            val values = dynamic.optJSONArray("dynamic_video_list") ?: return original
+            val variants = List(values.length()) { values.get(it) }
+            val sdr = sdrVariants(variants) ?: return original
+            val kept = JSONArray()
+            sdr.forEach { kept.put(it) }
+            dynamic.put("dynamic_video_list", kept)
+            root.toString()
+        }.getOrDefault(original)
+    }
+
+    fun requestSdrDecode(format: MediaFormat?) {
+        if (format == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        runCatching {
+            val mime = format.getString(MediaFormat.KEY_MIME) ?: return
+            if (mime.startsWith("video/")) {
+                format.setInteger(TRANSFER_REQUEST, COLOR_TRANSFER_SDR_VIDEO)
+            }
+        }
+    }
+}
+
+val PlaySdr = patch(
+    name = "Play SDR instead of HDR",
+    description = "Forces SDR video streams and tone-mapped SDR decoding so HDR TikTok posts do not boost screen brightness (HushFeed).",
+    use = false,
+) {
+    runCatching {
+        PlayerConfigForceHdrOffFingerprint.hookMethod {
+            before { param ->
+                param.result = true
+            }
+        }
+    }
+    listOf(
+        SimVideoSetBitRateFingerprint,
+        SimVideoUrlModelSetBitRateFingerprint,
+    ).forEach { fp ->
+        runCatching {
+            fp.hookMethod {
+                before { param ->
+                    val list = param.args.getOrNull(0) as? List<*> ?: return@before
+                    param.args[0] = SdrPlaybackHelper.dropHdrGears(list)
+                }
+            }
+        }
+    }
+    listOf(
+        SimVideoUrlModelSetDashVideoModelMapFingerprint,
+        SimVideoSetVideoModelMapFingerprint,
+    ).forEach { fp ->
+        runCatching {
+            fp.hookMethod {
+                before { param ->
+                    val map = param.args.getOrNull(0) as? Map<*, *> ?: return@before
+                    param.args[0] = SdrPlaybackHelper.filterModelMap(map)
+                }
+            }
+        }
+    }
+    listOf(
+        SimVideoUrlModelSetDashVideoModelStrFingerprint,
+        SimVideoSetVideoModelStrFingerprint,
+    ).forEach { fp ->
+        runCatching {
+            fp.hookMethod {
+                before { param ->
+                    val json = param.args.getOrNull(0) as? String ?: return@before
+                    param.args[0] = SdrPlaybackHelper.filterModelJson(json)
+                }
+            }
+        }
+    }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        runCatching {
+            XposedBridge.hookAllMethods(
+                MediaCodec::class.java,
+                "configure",
+                object : XC_MethodHook() {
+                    override fun beforeHookedMethod(param: MethodHookParam) {
+                        val format = param.args.getOrNull(0) as? MediaFormat ?: return
+                        SdrPlaybackHelper.requestSdrDecode(format)
+                    }
+                },
+            )
         }
     }
 }

@@ -3,6 +3,7 @@ package io.github.nexalloy.sysadmindoc.hushfeed.tiktok.misc
 import io.github.nexalloy.morphe.AccessFlags
 import io.github.nexalloy.morphe.Fingerprint
 import io.github.nexalloy.morphe.StrictQuery
+import io.github.nexalloy.morphe.findMethodDirect
 import io.github.nexalloy.morphe.methodCall
 
 object ShareUrlTrackerFingerprint : Fingerprint(
@@ -58,3 +59,15 @@ object SparkActivityOnCreateFingerprint : Fingerprint(
     parameters = listOf("Landroid/os/Bundle;"),
     strings = listOf("SparkContextContainerId"),
 )
+
+val regionRequestBuilderMethod = findMethodDirect {
+    findMethod {
+        matcher {
+            usingStrings("auto_time_zone")
+        }
+    }.single { method ->
+        val invokedClasses = method.invokes.map { it.className }.toSet()
+        "com.bytedance.i18n.region.network.model.RequestModel" in invokedClasses &&
+            "com.bytedance.i18n.region.network.model.SimInfoModel" in invokedClasses
+    }
+}

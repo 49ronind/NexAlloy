@@ -16,6 +16,8 @@ import io.github.nexalloy.sysadmindoc.hushfeed.tiktok.misc.CopyCommentsWithoutUs
 import io.github.nexalloy.sysadmindoc.hushfeed.tiktok.misc.OpenExternalLinks
 import io.github.nexalloy.sysadmindoc.hushfeed.tiktok.misc.SanitizeShareUrls
 import io.github.nexalloy.sysadmindoc.hushfeed.tiktok.misc.SimSpoof
+import io.github.nexalloy.sysadmindoc.hushfeed.tiktok.playback.PlayOriginalAudio
+import io.github.nexalloy.sysadmindoc.hushfeed.tiktok.playback.PlaySdr
 import io.github.nexalloy.sysadmindoc.hushfeed.tiktok.playback.ShowSeekbar
 import io.github.nexalloy.sysadmindoc.hushfeed.tiktok.playback.StopVideoLooping
 import io.github.nexalloy.sysadmindoc.hushfeed.tiktok.privacy.BlockAdvertisingId
@@ -51,6 +53,8 @@ val TikTokPatches: Array<Patch> = arrayOf(
     HideStories,
     HideTakoAi,
     StopVideoLooping,
+    PlayOriginalAudio,
+    PlaySdr,
     DisableLongPressQuickShare,
     AllowScreenCapture,
     DisableTelemetry,

@@ -14,8 +14,10 @@ import io.github.nexalloy.patch
 
 val SimSpoof = patch(
     name = "SIM region spoof",
-    description = "Spoofs SIM country and operator to US (T-Mobile) and suppresses SIM-change telemetry (HushFeed).",
+    description = "Spoofs SIM country and operator to US (T-Mobile), reports SIM ready to TikTok's region request on no-SIM devices, and suppresses SIM-change telemetry (HushFeed).",
 ) {
+    val regionRequestDepth = ThreadLocal<Int>()
+
     runCatching {
         val tm = TelephonyManager::class.java
         val isoHook = object : XC_MethodHook() {
@@ -40,6 +42,32 @@ val SimSpoof = patch(
         XposedBridge.hookAllMethods(tm, "getNetworkOperator", opHook)
         XposedBridge.hookAllMethods(tm, "getSimOperatorName", nameHook)
         XposedBridge.hookAllMethods(tm, "getNetworkOperatorName", nameHook)
+
+        // Only spoof 0-arg getSimState() while TikTok is building its region request so TTNet,
+        // security SDKs, SMS retriever, and per-slot getSimState(int) keep the real hardware answer.
+        XposedHelpers.findAndHookMethod(
+            tm,
+            "getSimState",
+            object : XC_MethodHook() {
+                override fun beforeHookedMethod(param: MethodHookParam) {
+                    if ((regionRequestDepth.get() ?: 0) > 0) {
+                        param.result = TelephonyManager.SIM_STATE_READY
+                    }
+                }
+            },
+        )
+    }
+
+    runCatching {
+        ::regionRequestBuilderMethod.hookMethod {
+            before {
+                regionRequestDepth.set((regionRequestDepth.get() ?: 0) + 1)
+            }
+            after {
+                val next = (regionRequestDepth.get() ?: 1) - 1
+                if (next <= 0) regionRequestDepth.remove() else regionRequestDepth.set(next)
+            }
+        }
     }
 
     runCatching {
