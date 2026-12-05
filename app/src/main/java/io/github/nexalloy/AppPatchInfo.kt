@@ -6,6 +6,7 @@ import io.github.nexalloy.v4n1x.morphe.soundcloud.SoundCloudPatches
 import io.github.nexalloy.morphe.google.GoogleDiscoverPatches
 import io.github.nexalloy.morphe.music.YTMusicPatches
 import io.github.nexalloy.morphe.reddit.RedditPatches
+import io.github.nexalloy.morphe.newx.NewXPatches
 import io.github.nexalloy.morphe.youtube.YouTubePatches
 import io.github.nexalloy.revanced.googlephotos.GooglePhotosPatches
 import io.github.nexalloy.revanced.instagram.InstagramPatches
@@ -19,9 +20,7 @@ import io.github.nexalloy.rushiranpise.morphe.mangaplus.MangaPlusPatches
 import io.github.nexalloy.sysadmindoc.hushfeed.tiktok.TikTokPatches
 import io.github.nexalloy.revanced.photomath.PhotomathPatches
 import io.github.nexalloy.revanced.strava.StravaPatches
-import io.github.nexalloy.revanced.zalo.ZaloPatches 
-import io.github.nexalloy.morphe.twitter.TwitterPatches
-import io.github.nexalloy.morphe.twitter.utils.Constants.PACKAGE_NAME as TWITTER_PACKAGE_NAME
+import io.github.nexalloy.revanced.zalo.ZaloPatches
 import io.github.nexalloy.v4n1x.morphe.soundcloud.shared.Constants.PACKAGE_NAME as SOUNDCLOUD_PACKAGE_NAME
 import io.github.nexalloy.epxec.morphe.haloreelspro.HaloReelsProPatches
 import io.github.nexalloy.epxec.morphe.freereels.FreeReelsPatches
@@ -56,7 +55,7 @@ val appPatchConfigurations: List<AppPatchInfo> = listOf(
     AppPatchInfo("SoundCloud", SOUNDCLOUD_PACKAGE_NAME, SoundCloudPatches),
     AppPatchInfo("Facebook", "com.facebook.katana", FacebookPatches, DexSource.CLASS_LOADER),
     AppPatchInfo("Google (Discover)", "com.google.android.googlequicksearchbox", GoogleDiscoverPatches),
-    AppPatchInfo("Twitter/X", TWITTER_PACKAGE_NAME, TwitterPatches),
+    AppPatchInfo("X (12.46.1-prod.01)", "com.twitter.android", NewXPatches),
     AppPatchInfo("Halo Reels Pro", "com.halo.reels.movie.fast.pro", HaloReelsProPatches),
     AppPatchInfo("FreeReels", "com.freereels.app", FreeReelsPatches),
 )

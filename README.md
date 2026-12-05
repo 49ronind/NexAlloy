@@ -31,6 +31,85 @@
 > Use the [debug build](https://nightly.link/NexAlloy/NexAlloy/workflows/android/main/nexalloy-ci-debug-apk.zip) when reporting issues.
 > Your feedback helps us catch issues before release and improve the quality of stable builds.
 
+## Patches
+
+### YouTube
+
+- Remove ads
+- SponsorBlock
+- Return YouTube Dislike
+- DeArrow (alternative titles and thumbnails)
+- Remove background playback restrictions
+- AI channel filtering and reporting (AiSList)
+- Add to queue
+- Swipe controls
+- Seekbar
+- Remove share links tracking query parameter
+- Open system share sheet
+- Hide and change navigation buttons
+- Remember video quality changes
+- Show video quality button
+- Show advanced video quality menu
+- Copy video url video player button
+- Copy video titles and comments
+- Open external downloader app
+- Custom playback speed
+- Remember playback speed
+- Playback speed dialog button
+- Hide layout components
+- Hide feed flyout menu items
+- Hide video action buttons
+- Disable Shorts resuming on startup
+- Disable video codecs
+- Disable auto captions
+- Bypass image region restrictions
+- Change start page
+- Channel search
+- Channel whitelist
+
+### YouTube Music
+- Remove music video ads
+- Remove background playback restrictions
+- Hide upgrade button
+- Hide 'Get Music Premium' label
+- Enable exclusive audio playback
+
+### Reddit
+- Hide ads
+- Sanitize sharing links
+- Start as guest
+
+### Google Photos
+- Spoof Pixel XL
+
+### Photomath
+- Unlock plus
+
+### Instagram
+- Hide ads
+
+### Threads
+- Hide ads
+
+### Strava
+- Unlock subscription features
+- Disable subscription suggestions
+
+### AllTrails
+- Enable Peak membership
+
+### X
+
+Support 12.46.1-prod.01
+
+- Filter promoted posts and modules
+- Hide Who to follow recommendations
+- Show sensitive media
+- Open canonical URLs
+- Hide Premium upsells
+- Customize the sharing domain and remove tracking parameters from shared links
+- Customize the navigation drawer
+
 ## Supports
 [![Discord Server](https://img.shields.io/badge/Join-Discord-5865F2.svg?logo=discord)](https://discord.gg/QWUrAA2mKq)  
 [![FAQ](https://img.shields.io/badge/Read-FAQ-orange.svg?logo=github)](https://github.com/NexAlloy/NexAlloy/wiki/Frequently-Asked-Questions)  
@@ -41,3 +120,4 @@ or [Create an issue](https://github.com/NexAlloy/NexAlloy/issues/new/choose)
 [DexKit](https://luckypray.org/DexKit/en/): a high-performance dex runtime parsing library.  
 [Morphe](https://morphe.software): Transform Your Android Apps  
 [ReVanced](https://revanced.app): Continuing the legacy of Vanced at [revanced.app](https://revanced.app)
+[Piko](https://github.com/crimera/piko): X patches

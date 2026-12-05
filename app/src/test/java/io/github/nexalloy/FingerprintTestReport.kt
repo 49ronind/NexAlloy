@@ -36,6 +36,7 @@ object FingerprintTestReport {
         path.name.startsWith("com.google.android.youtube") -> "youtube"
         path.name.startsWith("com.google.android.apps.youtube.music") -> "music"
         path.name.startsWith("com.reddit.frontpage") -> "reddit"
+        path.name.startsWith("com.twitter.android") -> "newx"
         else -> {
             // Dynamically resolve ported non-upstream apps (Proton VPN, MovieBox, DramaBox, etc.)
             val matchingApp = appPatchConfigurations.firstOrNull { config ->

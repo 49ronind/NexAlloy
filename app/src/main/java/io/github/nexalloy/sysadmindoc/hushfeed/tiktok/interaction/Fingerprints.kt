@@ -9,21 +9,19 @@ object AntiRecordingAddedFingerprint : Fingerprint(
     returnType = "V",
     parameters = listOf("I"),
     strings = listOf("[onDisplayAdded]"),
-) {
-    init {
-        classMatcher { className("ClearModePanelComponent", StringMatchType.EndsWith) }
-    }
-}
+    custom = {
+        declaredClass { className("ClearModePanelComponent", StringMatchType.EndsWith) }
+    },
+)
 
 object AntiRecordingRemovedFingerprint : Fingerprint(
     returnType = "V",
     parameters = listOf("I"),
     strings = listOf("[onDisplayRemoved]"),
-) {
-    init {
-        classMatcher { className("ClearModePanelComponent", StringMatchType.EndsWith) }
-    }
-}
+    custom = {
+        declaredClass { className("ClearModePanelComponent", StringMatchType.EndsWith) }
+    },
+)
 
 object LongPressRepostGateFingerprint : Fingerprint(
     definingClass = "Lcom/ss/android/ugc/aweme/feed/assem/digg/VideoDiggAssem;",

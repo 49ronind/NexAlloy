@@ -177,11 +177,10 @@ object TakoAiFeedButtonSetVisibleFingerprint : Fingerprint(
     returnType = "V",
     parameters = listOf("Z"),
     strings = listOf("right_container_chat_gpt"),
-) {
-    init {
-        classMatcher { className("TakoAssem", StringMatchType.EndsWith) }
-    }
-}
+    custom = {
+        declaredClass { className("TakoAssem", StringMatchType.EndsWith) }
+    },
+)
 
 object TakoTopIconCreateFingerprint : Fingerprint(
     definingClass = "Lcom/ss/android/ugc/aweme/tako/feed/topicon/TakoTopIconAssem;",

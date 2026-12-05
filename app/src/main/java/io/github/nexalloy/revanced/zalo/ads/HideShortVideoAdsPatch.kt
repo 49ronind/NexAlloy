@@ -19,9 +19,9 @@ val HideShortVideoAds = patch(
             .onFailure { unresolved += "$label (${it.javaClass.simpleName}: ${it.message})" }
     }
 
-    resolve("outstream") { listOf(::outstreamAdsLayoutFingerprint.dexMethod.className) }
-    resolve("adsTemplate") { listOf(::adsTemplateLayoutFingerprint.dexMethod.className) }
-    resolve("adsNative") { listOf(::adsNativeLayoutFingerprint.dexMethod.className) }
+    resolve("outstream") { listOf(OutstreamAdsLayoutFingerprint.dexMethod.className) }
+    resolve("adsTemplate") { listOf(AdsTemplateLayoutFingerprint.dexMethod.className) }
+    resolve("adsNative") { listOf(AdsNativeLayoutFingerprint.dexMethod.className) }
     resolve("advertisingItem") { ::advertisingItemFingerprints.dexMethodList.map { it.className } }
 
     val hookFailures = mutableListOf<String>()

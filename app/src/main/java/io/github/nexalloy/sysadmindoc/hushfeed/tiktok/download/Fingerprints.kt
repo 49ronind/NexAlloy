@@ -12,33 +12,30 @@ object AclCommonShareGetCodeFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
     returnType = "I",
     parameters = emptyList(),
-) {
-    init {
-        classMatcher { className("ACLCommonShare", StringMatchType.EndsWith) }
-    }
-}
+    custom = {
+        declaredClass { className("ACLCommonShare", StringMatchType.EndsWith) }
+    },
+)
 
 object AclCommonShareGetShowTypeFingerprint : Fingerprint(
     name = "getShowType",
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
     returnType = "I",
     parameters = emptyList(),
-) {
-    init {
-        classMatcher { className("ACLCommonShare", StringMatchType.EndsWith) }
-    }
-}
+    custom = {
+        declaredClass { className("ACLCommonShare", StringMatchType.EndsWith) }
+    },
+)
 
 object AclCommonShareGetTranscodeFingerprint : Fingerprint(
     name = "getTranscode",
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
     returnType = "I",
     parameters = emptyList(),
-) {
-    init {
-        classMatcher { className("ACLCommonShare", StringMatchType.EndsWith) }
-    }
-}
+    custom = {
+        declaredClass { className("ACLCommonShare", StringMatchType.EndsWith) }
+    },
+)
 
 object AwemeGetVideoFingerprint : Fingerprint(
     definingClass = "Lcom/ss/android/ugc/aweme/feed/model/Aweme;",

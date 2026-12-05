@@ -202,22 +202,20 @@ object CaptchaPopupFingerprint : Fingerprint(
     name = "popCaptchaV2",
     returnType = "V",
     strings = listOf("popCaptchaV2 - riskInfo = "),
-) {
-    init {
-        classMatcher { className("SecApiImpl", StringMatchType.EndsWith) }
-    }
-}
+    custom = {
+        declaredClass { className("SecApiImpl", StringMatchType.EndsWith) }
+    },
+)
 
 object LegacyCaptchaPopupFingerprint : Fingerprint(
     name = "popCaptcha",
     returnType = "V",
     parameters = listOf("Landroid/app/Activity;", "I", "L"),
     strings = listOf("popCaptcha - errorcode = "),
-) {
-    init {
-        classMatcher { className("SecApiImpl", StringMatchType.EndsWith) }
-    }
-}
+    custom = {
+        declaredClass { className("SecApiImpl", StringMatchType.EndsWith) }
+    },
+)
 
 object LiveHostCaptchaPopupFingerprint : Fingerprint(
     name = "popCaptchaV2",
@@ -228,11 +226,10 @@ object LiveHostCaptchaPopupFingerprint : Fingerprint(
         "L",
         "Landroidx/fragment/app/Fragment;",
     ),
-) {
-    init {
-        classMatcher { className("LiveHostUser", StringMatchType.EndsWith) }
-    }
-}
+    custom = {
+        declaredClass { className("LiveHostUser", StringMatchType.EndsWith) }
+    },
+)
 
 object BdTuringCaptchaPopupFingerprint : Fingerprint(
     definingClass = "Lcom/tts/oecverify/BdTuring;",
