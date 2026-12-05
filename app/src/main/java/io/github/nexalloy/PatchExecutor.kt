@@ -170,27 +170,14 @@ class PatchExecutor(
     // cache
     private val moduleRel = BuildConfig.COMMIT_HASH
     private var cache = SharedPrefCache(appContext)
-    private val dexSource: DexSource = dexSourceByPackage[lpparam.packageName] ?: DexSource.APK_PATH
-
-    init {
+    private var dexkit = run {
         System.loadLibrary("dexkit")
-        runCatching { DexKitCacheBridge.init(cache) }
+        DexKitCacheBridge.init(cache)
+        DexKitCacheBridge.create("", lpparam.applicationInfo.sourceDir)
     }
 
-    private fun openDexKit() = when (dexSource) {
-        DexSource.CLASS_LOADER -> DexKitCacheBridge.create(lpparam.packageName, classLoader)
-        DexSource.APK_PATH -> DexKitCacheBridge.create("", lpparam.applicationInfo.sourceDir)
-    }
-
-    private var dexkit = openDexKit()
-    
     fun applyPatches(patches: Array<Patch>) {
         this.patches = patches.filter(::isPatchEnabled).toTypedArray()
-        if (dexSource == DexSource.CLASS_LOADER) {
-            runCatching { dexkit.close() }
-            dexGate = KatanaDexGate(this).also { it.start() }
-            return
-        }
         val t = measureTimeMillis {
             try {
                 loadCacheIfValid()
@@ -216,49 +203,6 @@ class PatchExecutor(
     fun isPatchEnabled(patch: Patch): Boolean =
         patchPreferences?.getBoolean(patch.name, patch.use) ?: patch.use
 
-    private var dexGate: KatanaDexGate? = null
-    private var cacheChecked = false
-
-    internal val enabledPatchCount: Int
-        get() = patches.size
-
-    internal val outstandingPatchCount: Int
-        get() = patches.count { it !in appliedPatches }
-
-    internal fun runDeferredAttempt(finalAttempt: Boolean, probe: () -> Boolean): Boolean {
-        if (!finalAttempt && !runCatching { probe() }.getOrDefault(false)) {
-            Logger.printDebug { "${lpparam.packageName}: dex not ready yet, will retry" }
-            return false
-        }
-        val bridge = runCatching { openDexKit() }.getOrElse { err ->
-            XposedBridge.log(err)
-            return false
-        }
-        try {
-            dexkit = bridge
-            if (!cacheChecked) {
-                loadCacheIfValid()
-                cacheChecked = true
-            }
-            failedPatches.clear()
-            val t = measureTimeMillis { executePatches() }
-            Logger.printDebug {
-                "${lpparam.packageName} attempt: ${t}ms applied=${appliedPatches.size}/$enabledPatchCount"
-            }
-            val done = outstandingPatchCount <= 0 && failedPatches.isEmpty()
-            if (done || finalAttempt) {
-                finalizePatching()
-                logDebugInfo()
-            }
-            return done
-        } finally {
-            try {
-                runCatching { bridge.close() }
-            } finally {
-                FingerprintQueryCache.shared.clearClosedBridges()
-            }
-        }
-    }
     @Suppress("UNCHECKED_CAST")
     private fun loadCacheIfValid() {
         // cache by host update time + module version
