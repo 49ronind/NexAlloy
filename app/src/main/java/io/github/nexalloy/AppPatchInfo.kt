@@ -19,6 +19,7 @@ import io.github.nexalloy.revanced.strava.StravaPatches
 import io.github.nexalloy.v4n1x.morphe.soundcloud.shared.Constants.PACKAGE_NAME as SOUNDCLOUD_PACKAGE_NAME
 import io.github.nexalloy.epxec.morphe.haloreelspro.HaloReelsProPatches
 import io.github.nexalloy.epxec.morphe.freereels.FreeReelsPatches
+import io.github.nexalloy.kveld9.morphe.capcut.CapCutPatches
 
 class AppPatchInfo(
     val appName: String,
@@ -46,6 +47,7 @@ val appPatchConfigurations: List<AppPatchInfo> = listOf(
     AppPatchInfo("X (12.48.1-prod.01)", "com.twitter.android", NewXPatches),
     AppPatchInfo("Halo Reels Pro", "com.halo.reels.movie.fast.pro", HaloReelsProPatches),
     AppPatchInfo("FreeReels", "com.freereels.app", FreeReelsPatches),
+    AppPatchInfo("CapCut", "com.lemon.lvoverseas", CapCutPatches),
 )
 
 val patchesByPackage: Map<String, Array<Patch>> = appPatchConfigurations.associate { it.packageName to it.patches }
