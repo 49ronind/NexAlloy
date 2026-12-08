@@ -43,7 +43,7 @@ val appPatchConfigurations: List<AppPatchInfo> = listOf(
     AppPatchInfo("Strava", "com.strava", StravaPatches),
     AppPatchInfo("AllTrails", "com.alltrails.alltrails", AllTrailsPatches),
     AppPatchInfo("SoundCloud", SOUNDCLOUD_PACKAGE_NAME, SoundCloudPatches),
-    AppPatchInfo("X (12.46.1-prod.01)", "com.twitter.android", NewXPatches),
+    AppPatchInfo("X (12.48.1-prod.01)", "com.twitter.android", NewXPatches),
     AppPatchInfo("Halo Reels Pro", "com.halo.reels.movie.fast.pro", HaloReelsProPatches),
     AppPatchInfo("FreeReels", "com.freereels.app", FreeReelsPatches),
 )
