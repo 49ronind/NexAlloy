@@ -184,9 +184,15 @@ internal object FeedFilterEngine {
         return false
     }
 
+    private fun sellsInVideo(aweme: Any): Boolean {
+        val anchor = aweme.getObjectFieldOrNull("ecomAnchorViewObject") as? String
+        return !anchor.isNullOrEmpty()
+    }
+
     fun isShop(aweme: Any): Boolean {
         val shareUrl = aweme.callMethodOrNull("getShareUrl") as? String
         if (shareUrl != null && shareUrl.contains(SHOP_PLACEHOLDER)) return true
+        if (sellsInVideo(aweme)) return true
         if (!isLive(aweme)) return false
         if (aweme.getObjectFieldOrNull("isLiveHasProduct") == true) return true
         for (room in liveRooms(aweme)) {

@@ -317,6 +317,19 @@ object ChatRequestSendWithHeadersFingerprint : Fingerprint(
     filters = listOf(fieldAccess(definingClass = REQUEST, name = "headers")),
 )
 
+@StrictQuery
+object GreetingCardOpenedSendFingerprint : Fingerprint(
+    name = "invokeSuspend",
+    returnType = "Ljava/lang/Object;",
+    parameters = listOf("Ljava/lang/Object;"),
+    filters = listOf(
+        methodCall(
+            definingClass = "Lcom/ss/android/ugc/aweme/api/GreetingCardApi;",
+            name = "updateGreetingCard",
+        ),
+    ),
+)
+
 // --- Watch History & Search History (HushFeed Privacy Pack) ---
 
 object ViewReportFingerprint : Fingerprint(

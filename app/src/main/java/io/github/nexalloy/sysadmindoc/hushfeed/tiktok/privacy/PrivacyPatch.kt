@@ -9,6 +9,7 @@ import io.github.nexalloy.getIntFieldOrNull
 import io.github.nexalloy.getObjectFieldOrNull
 import io.github.nexalloy.patch
 import org.json.JSONObject
+import java.lang.reflect.Modifier
 import java.util.Locale
 
 private const val LOCAL_TELEMETRY_URL = "https://localhost/"
@@ -174,6 +175,55 @@ private object CaptchaSafetyGate {
     }
 }
 
+private fun refuseBdTuringCallback(callback: Any?) {
+    if (callback == null) return
+    val invokedTwoArg = runCatching {
+        XposedHelpers.callMethod(
+            callback,
+            "onFail",
+            arrayOf<Class<*>>(Int::class.javaPrimitiveType!!, JSONObject::class.java),
+            3,
+            null,
+        )
+        true
+    }.getOrDefault(false)
+    if (invokedTwoArg) return
+
+    val invokedOneArg = runCatching {
+        XposedHelpers.callMethod(
+            callback,
+            "onFail",
+            arrayOf<Class<*>>(Int::class.javaPrimitiveType!!),
+            3,
+        )
+        true
+    }.getOrDefault(false)
+    if (invokedOneArg) return
+
+    // TikTok 48.2.1+: R8 renamed onFail(I)V (e.g. LIZ) while keeping onSuccess(I, JSONObject)V.
+    runCatching {
+        val methods = callback.javaClass.methods.filter { m ->
+            !Modifier.isStatic(m.modifiers) &&
+                Modifier.isPublic(m.modifiers) &&
+                m.returnType == Void.TYPE
+        }
+        val hasOnSuccess = methods.any { m ->
+            m.name == "onSuccess" &&
+                m.parameterTypes.size == 2 &&
+                m.parameterTypes[0] == Int::class.javaPrimitiveType &&
+                m.parameterTypes[1] == JSONObject::class.java
+        }
+        if (hasOnSuccess) {
+            val singleIntVoid = methods.filter { m ->
+                m.parameterTypes.size == 1 && m.parameterTypes[0] == Int::class.javaPrimitiveType
+            }
+            if (singleIntVoid.size == 1) {
+                singleIntVoid.single().invoke(callback, 3)
+            }
+        }
+    }
+}
+
 val HideCaptchaPopups = patch(
     name = "Hide CAPTCHA popups",
     description = "Skips browsing CAPTCHA puzzles while preserving sign-in, SMS, and 2FA security checks (HushFeed).",
@@ -223,15 +273,7 @@ val HideCaptchaPopups = patch(
                 // Fail-safe: only hide if scene is readable and not an account check.
                 if (scene.isNullOrBlank() || !CaptchaSafetyGate.shouldHide(activity, scene)) return@before
                 val callback = param.args.getOrNull(2)
-                runCatching {
-                    XposedHelpers.callMethod(
-                        callback,
-                        "onFail",
-                        arrayOf<Class<*>>(Int::class.javaPrimitiveType!!, JSONObject::class.java),
-                        3,
-                        null,
-                    )
-                }
+                refuseBdTuringCallback(callback)
                 param.result = null
             }
         }
@@ -337,6 +379,13 @@ val HideReadReceipts = patch(
                 if (isReadReceiptRequest(param.args.getOrNull(1))) {
                     param.result = null
                 }
+            }
+        }
+    }
+    runCatching {
+        GreetingCardOpenedSendFingerprint.hookMethod {
+            before { param ->
+                param.result = Unit
             }
         }
     }

@@ -1,10 +1,5 @@
 package io.github.nexalloy.sysadmindoc.hushfeed.tiktok.playback
 
-import android.media.MediaCodec
-import android.media.MediaFormat
-import android.os.Build
-import de.robv.android.xposed.XC_MethodHook
-import de.robv.android.xposed.XposedBridge
 import io.github.nexalloy.callMethodOrNull
 import io.github.nexalloy.patch
 import org.json.JSONArray
@@ -81,9 +76,6 @@ val PlayOriginalAudio = patch(
 }
 
 private object SdrPlaybackHelper {
-    private const val TRANSFER_REQUEST = "color-transfer-request"
-    private const val COLOR_TRANSFER_SDR_VIDEO = 3
-
     private fun isHdrGear(gear: Any?): Boolean {
         if (gear == null) return false
         val type = gear.callMethodOrNull("getHdrType")
@@ -139,21 +131,11 @@ private object SdrPlaybackHelper {
             root.toString()
         }.getOrDefault(original)
     }
-
-    fun requestSdrDecode(format: MediaFormat?) {
-        if (format == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
-        runCatching {
-            val mime = format.getString(MediaFormat.KEY_MIME) ?: return
-            if (mime.startsWith("video/")) {
-                format.setInteger(TRANSFER_REQUEST, COLOR_TRANSFER_SDR_VIDEO)
-            }
-        }
-    }
 }
 
 val PlaySdr = patch(
     name = "Play SDR instead of HDR",
-    description = "Forces SDR video streams and tone-mapped SDR decoding so HDR TikTok posts do not boost screen brightness (HushFeed).",
+    description = "Filters HDR video gears and adaptive streams so TikTok plays SDR without boosting screen brightness (HushFeed).",
     use = false,
 ) {
     runCatching {
@@ -200,20 +182,6 @@ val PlaySdr = patch(
                     param.args[0] = SdrPlaybackHelper.filterModelJson(json)
                 }
             }
-        }
-    }
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        runCatching {
-            XposedBridge.hookAllMethods(
-                MediaCodec::class.java,
-                "configure",
-                object : XC_MethodHook() {
-                    override fun beforeHookedMethod(param: MethodHookParam) {
-                        val format = param.args.getOrNull(0) as? MediaFormat ?: return
-                        SdrPlaybackHelper.requestSdrDecode(format)
-                    }
-                },
-            )
         }
     }
 }
