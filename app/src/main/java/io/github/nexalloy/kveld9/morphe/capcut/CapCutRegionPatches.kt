@@ -76,8 +76,11 @@ val VpnProxyCompatibility = patch(
 ) {
     val returnFalse = XC_MethodReplacement.returnConstant(false)
 
+    runCatching {
+        ::networkUtilsVpnMethod.hookMethod(returnFalse)
+    }
+
     listOf(
-        NetworkUtilsVpnFingerprint,
         DeviceUtilsWifiProxyFingerprint,
         ChromiumCheckVpnFingerprint,
     ).forEach { fp ->

@@ -49,24 +49,20 @@ val RemoveWatermark = patch(
     val returnTrue = XC_MethodReplacement.returnConstant(true)
     val returnFalse = XC_MethodReplacement.returnConstant(false)
 
-    listOf(
-        WatermarkSceneC4Fingerprint,
-        WatermarkSceneP0Fingerprint,
-        WatermarkBenefitD4Fingerprint,
-        WatermarkBenefitW4Fingerprint,
-    ).forEach { fp ->
-        runCatching { fp.hookMethod(returnTrue) }
+    runCatching {
+        ::watermarkRemovalTrueMethods.dexMethodList.forEach { method ->
+            runCatching { method.hookMethod(returnTrue) }
+        }
     }
 
     runCatching {
-        ::watermarkBenefitF4Method.hookMethod(returnTrue)
+        ::watermarkDefaultFalseMethods.dexMethodList.forEach { method ->
+            runCatching { method.hookMethod(returnFalse) }
+        }
     }
 
-    listOf(
-        WatermarkDefaultA2Fingerprint,
-        EditConfigEndingFingerprint,
-    ).forEach { fp ->
-        runCatching { fp.hookMethod(returnFalse) }
+    runCatching {
+        EditConfigEndingFingerprint.hookMethod(returnFalse)
     }
 }
 

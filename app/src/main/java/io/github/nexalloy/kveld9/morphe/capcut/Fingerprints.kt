@@ -7,6 +7,7 @@ import io.github.nexalloy.morphe.findMethodDirect
 import io.github.nexalloy.morphe.findMethodListDirect
 import io.github.nexalloy.morphe.string
 import org.luckypray.dexkit.DexAccessFlags
+import org.luckypray.dexkit.DexKitBridge
 import org.luckypray.dexkit.query.enums.StringMatchType
 import org.luckypray.dexkit.result.MethodData
 
@@ -124,19 +125,23 @@ val businessManagerVipGateMethods = findMethodListDirect {
 // 2. Unlock Ultra HD Export
 // =============================================================================
 
+private val ULTRA_HD_FAST_CLASSES = listOf("X.BQi", "X.8wY", "X.A8R")
+
 val ultraHdExportGateMethods = findMethodListDirect {
-    val fast = findMethod {
-        matcher {
-            declaredClass("X.A8R")
-            accessFlags(DexAccessFlags.PUBLIC or DexAccessFlags.STATIC)
-            returnType = "boolean"
-            paramCount = 0
-        }
-    }.filter {
-        it.references("ITemplateExportUltraHdBusinessFunction") ||
-            it.references("LvOneClickExportUltraHdConfigs")
+    val fast = ULTRA_HD_FAST_CLASSES.firstNotNullOfOrNull { cls ->
+        findMethod {
+            matcher {
+                declaredClass(cls)
+                accessFlags(DexAccessFlags.PUBLIC or DexAccessFlags.STATIC)
+                returnType = "boolean"
+                paramCount = 0
+            }
+        }.filter {
+            it.references("ITemplateExportUltraHdBusinessFunction") ||
+                it.references("LvOneClickExportUltraHdConfigs")
+        }.takeIf { it.isNotEmpty() }
     }
-    if (fast.isNotEmpty()) {
+    if (fast != null) {
         fast
     } else {
         val byUltraHd = findMethod {
@@ -171,60 +176,69 @@ val ultraHdExportGateMethods = findMethodListDirect {
 // 3. Remove Watermark
 // =============================================================================
 
-private const val WATERMARK_BIZ_CLASS = "Lcom/vega/subscription/biz/function/WatermarkBusinessFunction;"
-private const val WATERMARK_SCENE_PARAMS = "Lcom/vega/subscriptionapi/biz/function/WatermarkSceneParams;"
-private const val BENEFIT_RESOURCE_DESC = "Lcom/lemon/lv/clipmonetize/wrapper/BenefitResource;"
+private const val WATERMARK_BIZ_CLASS_NAME = "com.vega.subscription.biz.function.WatermarkBusinessFunction"
+private const val WATERMARK_SCENE_PARAMS_CLASS = "com.vega.subscriptionapi.biz.function.WatermarkSceneParams"
 
-object WatermarkSceneC4Fingerprint : Fingerprint(
-    definingClass = WATERMARK_BIZ_CLASS,
-    name = "C4",
-    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
-    returnType = "Z",
-    parameters = listOf(WATERMARK_SCENE_PARAMS),
-)
-
-object WatermarkSceneP0Fingerprint : Fingerprint(
-    definingClass = WATERMARK_BIZ_CLASS,
-    name = "P0",
-    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
-    returnType = "Z",
-    parameters = listOf(WATERMARK_SCENE_PARAMS),
-)
-
-object WatermarkBenefitD4Fingerprint : Fingerprint(
-    definingClass = WATERMARK_BIZ_CLASS,
-    name = "D4",
-    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
-    returnType = "Z",
-    parameters = listOf(BENEFIT_RESOURCE_DESC),
-)
-
-val watermarkBenefitF4Method = findMethodDirect {
+private fun DexKitBridge.isCapCut205WatermarkLayout(): Boolean =
     findMethod {
         matcher {
-            declaredClass("com.vega.subscription.biz.function.WatermarkBusinessFunction")
-            name = "F4"
+            declaredClass(WATERMARK_BIZ_CLASS_NAME)
+            name = "D4"
+            accessFlags(DexAccessFlags.PUBLIC or DexAccessFlags.FINAL)
             returnType = "boolean"
-            paramTypes(listOf<String?>(null, BENEFIT_RESOURCE_CLASS))
+            paramTypes(listOf(WATERMARK_SCENE_PARAMS_CLASS))
         }
-    }.single()
+    }.isNotEmpty()
+
+val watermarkRemovalTrueMethods = findMethodListDirect {
+    val candidates = findMethod {
+        matcher {
+            declaredClass(WATERMARK_BIZ_CLASS_NAME)
+            accessFlags(DexAccessFlags.PUBLIC or DexAccessFlags.FINAL)
+            returnType = "boolean"
+        }
+    }
+    val isV205 = candidates.any {
+        it.name == "D4" && it.paramTypeNames == listOf(WATERMARK_SCENE_PARAMS_CLASS)
+    }
+    val scenePrimary = if (isV205) "D4" else "C4"
+    val benefitPrimary = if (isV205) "E4" else "D4"
+    val benefitWithContext = if (isV205) "G4" else "F4"
+    val benefitSecondary = if (isV205) "x4" else "w4"
+
+    buildList {
+        candidates.firstOrNull {
+            it.name == scenePrimary && it.paramTypeNames == listOf(WATERMARK_SCENE_PARAMS_CLASS)
+        }?.let(::add)
+        candidates.firstOrNull {
+            it.name == "P0" && it.paramTypeNames == listOf(WATERMARK_SCENE_PARAMS_CLASS)
+        }?.let(::add)
+        candidates.firstOrNull {
+            it.name == benefitPrimary && it.paramTypeNames == listOf(BENEFIT_RESOURCE_CLASS)
+        }?.let(::add)
+        candidates.firstOrNull {
+            it.name == benefitWithContext &&
+                it.paramCount == 2 &&
+                it.paramTypeNames.getOrNull(1) == BENEFIT_RESOURCE_CLASS
+        }?.let(::add)
+        candidates.firstOrNull {
+            it.name == benefitSecondary && it.paramTypeNames == listOf(BENEFIT_RESOURCE_CLASS)
+        }?.let(::add)
+    }.distinctBy { it.descriptor }
 }
 
-object WatermarkBenefitW4Fingerprint : Fingerprint(
-    definingClass = WATERMARK_BIZ_CLASS,
-    name = "w4",
-    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
-    returnType = "Z",
-    parameters = listOf(BENEFIT_RESOURCE_DESC),
-)
-
-object WatermarkDefaultA2Fingerprint : Fingerprint(
-    definingClass = WATERMARK_BIZ_CLASS,
-    name = "A2",
-    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
-    returnType = "Z",
-    parameters = emptyList(),
-)
+val watermarkDefaultFalseMethods = findMethodListDirect {
+    val targetName = if (isCapCut205WatermarkLayout()) "B2" else "A2"
+    findMethod {
+        matcher {
+            declaredClass(WATERMARK_BIZ_CLASS_NAME)
+            name = targetName
+            accessFlags(DexAccessFlags.PUBLIC or DexAccessFlags.FINAL)
+            returnType = "boolean"
+            paramCount = 0
+        }
+    }.distinctBy { it.descriptor }
+}
 
 object EditConfigEndingFingerprint : Fingerprint(
     definingClass = "Lcom/lemon/lv/editor/EditConfig;",
@@ -357,13 +371,28 @@ object GeoBlockGetSchemeBlocksFingerprint : Fingerprint(
 // 7. VPN & Proxy Compatibility
 // =============================================================================
 
-object NetworkUtilsVpnFingerprint : Fingerprint(
-    definingClass = "Lcom/vega/infrastructure/util/NetworkUtils;",
-    name = "g",
-    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC),
-    returnType = "Z",
-    parameters = emptyList(),
-)
+val networkUtilsVpnMethod = findMethodDirect {
+    val candidates = findMethod {
+        matcher {
+            declaredClass("com.vega.infrastructure.util.NetworkUtils")
+            accessFlags(DexAccessFlags.PUBLIC or DexAccessFlags.STATIC)
+            returnType = "boolean"
+            paramCount = 0
+        }
+    }
+    val semantic = candidates.filter {
+        it.references("NetworkInterface") ||
+            it.references("hasTransport") ||
+            it.references("NetworkCapabilities") ||
+            it.references("checkIsVpnOn")
+    }
+    if (semantic.size == 1) {
+        semantic.single()
+    } else {
+        val targetName = if (isCapCut205WatermarkLayout()) "l" else "g"
+        candidates.single { it.name == targetName }
+    }
+}
 
 object DeviceUtilsWifiProxyFingerprint : Fingerprint(
     definingClass = "Lcom/bytedance/common/utility/DeviceUtils;",
