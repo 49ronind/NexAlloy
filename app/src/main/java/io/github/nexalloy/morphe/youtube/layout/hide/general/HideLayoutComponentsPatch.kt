@@ -50,6 +50,7 @@ import io.github.nexalloy.morphe.youtube.misc.litho.filter.LithoFilter
 import io.github.nexalloy.morphe.youtube.misc.litho.node.TreeNodeElementHook
 import io.github.nexalloy.morphe.youtube.misc.navigation.NavigationBarHook
 import io.github.nexalloy.morphe.youtube.misc.navigation.addBrowseIdHook
+import io.github.nexalloy.morphe.youtube.misc.navigation.addBrowseResponseTabsHook
 import io.github.nexalloy.morphe.youtube.misc.navigation.addSearchResultsHook
 import io.github.nexalloy.morphe.youtube.misc.navigation.browseIdHookPatch
 import io.github.nexalloy.morphe.youtube.misc.playservice.VersionCheck
@@ -57,6 +58,8 @@ import io.github.nexalloy.morphe.youtube.misc.playservice.is_20_31_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_11_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_23_or_greater
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_25_or_greater
+import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_35_or_greater
+import io.github.nexalloy.morphe.youtube.misc.playservice.is_21_46_or_greater
 import io.github.nexalloy.morphe.youtube.misc.proto.elementProtoParserHookPatch
 import io.github.nexalloy.morphe.youtube.misc.settings.PreferenceScreen
 import io.github.nexalloy.morphe.youtube.video.speed.custom.TapAndHoldSpeedFingerprint
@@ -128,8 +131,10 @@ val HideLayoutComponents = patch(
                 SwitchPreference("morphe_hide_live_chat_gift_button"),
                 SwitchPreference("morphe_hide_live_chat_donators_bar"),
                 SwitchPreference("morphe_hide_live_chat_scroll_to_bottom_button"),
+                SwitchPreference("morphe_hide_live_chat_timed_reactions"),
                 SwitchPreference("morphe_hide_live_chat_tooltips", summary = true),
                 SwitchPreference("morphe_hide_live_chat_top_fans_button"),
+                SwitchPreference("morphe_show_live_chat_all_messages", summary = true),
                 SwitchPreference("morphe_hide_live_chat_replay_button", summary = true),
                 // TODO: Hook the live chat engagement panel header button binder.
                 // SwitchPreference("morphe_hide_live_chat_shop_button", titleKey = "morphe_hide_shop_button_title"),
@@ -205,6 +210,7 @@ val HideLayoutComponents = patch(
                     SwitchPreference("morphe_hide_learning_menu"),
                     SwitchPreference("morphe_hide_fashion_menu"),
                     SwitchPreference("morphe_hide_podcasts_menu"),
+                    SwitchPreference("morphe_hide_posts_menu"),
                     SwitchPreference("morphe_hide_playables_menu"),
                     SwitchPreference("morphe_hide_memberships_menu"),
                     SwitchPreference("morphe_hide_youtube_premium_menu"),
@@ -328,10 +334,10 @@ val HideLayoutComponents = patch(
 //            SwitchPreference("morphe_hide_account_menu_downloads") // TODO: Account menu filtering.
 //        ),
 //        SwitchPreference("morphe_hide_floating_microphone_button", summary = true),
-        SwitchPreference("morphe_hide_get_premium_button"),
         SwitchPreference("morphe_hide_history_shelf"),
         SwitchPreference("morphe_hide_horizontal_shelves", summary = true),
         SwitchPreference("morphe_hide_image_shelf", summary = true),
+        SwitchPreference("morphe_hide_get_premium_button"),
         SwitchPreference("morphe_hide_handle", summary = true),
         SwitchPreference(
             "morphe_hide_help_feedback_menu",
@@ -362,6 +368,9 @@ val HideLayoutComponents = patch(
 //        ),
         SwitchPreference("morphe_hide_video_thumbnail"),
         SwitchPreference("morphe_hide_video_labels", summary = true),
+        SwitchPreference("morphe_hide_view_channel_button"),
+        SwitchPreference("morphe_hide_visit_channel_button"),
+        SwitchPreference("morphe_hide_visit_community_button"),
 //        SwitchPreference(
 //            "morphe_hide_view_count",
 //            summary = true,
@@ -412,6 +421,10 @@ val HideLayoutComponents = patch(
     addLithoFilter(DescriptionComponentsFilter())
     if (is_20_31_or_greater) {
         addLithoFilter(ExploreMenuFilter())
+    }
+    if (is_21_35_or_greater) {
+        // The A/B layout with tabs at the top of Home shows some items of the explore menu as tabs.
+        addBrowseResponseTabsHook(ExploreMenuFilter::filterBrowseTabs)
     }
     addLithoFilter(CommentsFilter())
     addLithoFilter(KeywordContentFilter())
@@ -464,6 +477,12 @@ val HideLayoutComponents = patch(
 
     // hide page header buttons
     hookElement(LayoutComponentsFilter::hidePageHeaderButtons)
+
+    // region hide Subscriptions section header buttons
+
+    hookElement(LayoutComponentsFilter::hideSubscriptionsHeaderButtons)
+
+    // endregion
 
     // Hide auto-generated chapters before adding their timeline markers.
     AddTimelineMarkersFingerprint.hookMethod {
@@ -676,6 +695,22 @@ val HideLayoutComponents = patch(
 
     // endregion
 
+    // region show all live chat messages
+
+    // The chat filter is a parameter of the continuation the live chat starts with.
+    LiveChatControllerStartFingerprint.hookMethod(scopedHook(::liveChatContinuationFactory.method) {
+        val continuationField = ::liveChatContinuationField.field
+        before {
+            val continuationData = it.args[0]
+            if (innerDepth != 0 || !continuationField.declaringClass.isInstance(continuationData)) return@before
+            val continuation = continuationField.get(continuationData) as? String ?: return@before
+            val updated = CommentsFilter.setLiveChatInitialFilter(continuation)
+            if (continuation != updated) continuationField.set(continuationData, updated)
+        }
+    })
+
+    // endregion
+
     // region hide player chapters & timeline button
 
     // id.time_bar_chapter_title
@@ -690,6 +725,17 @@ val HideLayoutComponents = patch(
             it.args[1] = LayoutComponentsFilter.hideHelpFeedbackMenuRow(
                 it.thisObject as View, it.args[1] as Int
             )
+        }
+    }
+
+    // endregion
+
+    // region hide live chat timed reactions button
+
+    // 21.46+ shows the reactions button in the chat input bar, outside the Litho emoji panel.
+    if (is_21_46_or_greater) {
+        ::liveChatHeartButtonContainerMethods.dexMethodList.forEach { getter ->
+            getter.hookMethod { after { CommentsFilter.hideLiveChatTimedReactionsButton(it.result as? View) } }
         }
     }
 

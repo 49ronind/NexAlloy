@@ -36,11 +36,12 @@ import io.github.nexalloy.morphe.youtube.layout.hide.shorts.ShortsPlayerViewCrea
 import io.github.nexalloy.morphe.youtube.misc.contexthook.Endpoint
 import io.github.nexalloy.morphe.youtube.misc.contexthook.addOSNameHook
 import io.github.nexalloy.morphe.youtube.misc.contexthook.clientContextHookPatch
-import io.github.nexalloy.morphe.youtube.misc.fix.padding.BrowseListBottomPaddingFingerprint
-import io.github.nexalloy.morphe.youtube.misc.fix.padding.browseListSetPaddingMethod
+import io.github.nexalloy.morphe.youtube.misc.fix.padding.SearchResultsListBottomPaddingFingerprint
+import io.github.nexalloy.morphe.youtube.misc.fix.padding.searchResultsListSetPaddingMethod
 import io.github.nexalloy.morphe.youtube.misc.fix.padding.fixPagePaddingPatch
 import io.github.nexalloy.morphe.youtube.misc.navigation.NavigationBarHook
 import io.github.nexalloy.morphe.youtube.misc.navigation.addBottomBarContainerHook
+import io.github.nexalloy.morphe.youtube.misc.navigation.addBrowseResponseTabsHook
 import io.github.nexalloy.morphe.youtube.misc.navigation.hookNavigationButtonCreated
 import io.github.nexalloy.morphe.youtube.misc.playservice.VersionCheck
 import io.github.nexalloy.morphe.youtube.misc.playservice.is_20_31_or_greater
@@ -116,7 +117,6 @@ val NavigationBar = patch(
 //        SwitchPreference("morphe_hide_navigation_bar"),
 //        SwitchPreference("morphe_narrow_navigation_buttons", summary = true),
         SwitchPreference("morphe_hide_navigation_button_labels"),
-        SwitchPreference("morphe_disable_icon_only_navigation_buttons", summary = true),
     )
 
     if (is_21_35_or_greater) {
@@ -271,12 +271,12 @@ val NavigationBar = patch(
     // below it while it is shown.
     addBottomBarContainerHook(NavigationBarPatch::watchSlimStatusBar)
 
-    // When a browse page is laid out behind the navigation bar, its list is set to draw into
+    // When the search results page is laid out behind the navigation bar, its list is set to draw into
     // its padding, and the padding is set later, once the window insets are known. If the list
     // is refreshed in between, as when coming back from the Shorts player, it's set to clip to
     // its padding again, so the bottom padding is left as an empty band between the feed and
     // the navigation bar. The list is set to draw into its padding again with the padding.
-    BrowseListBottomPaddingFingerprint.hookMethod(scopedHook(::browseListSetPaddingMethod.method) {
+    SearchResultsListBottomPaddingFingerprint.hookMethod(scopedHook(::searchResultsListSetPaddingMethod.method) {
         after {
             if (innerDepth == 0 && NavigationBarPatch.isTranslucentNavigationBarBackgroundForced()) {
                 (it.thisObject as ViewGroup).clipToPadding = false
@@ -401,16 +401,9 @@ val NavigationBar = patch(
         })
 
         // Show only the selected tab of the Home and Subscriptions feeds.
-        // Keep the original tab objects so their proto extensions are retained.
-        BrowseResponseTabsFingerprint.hookMethod(scopedHook(::browseResponseTabsStreamMethod.method) {
-            before {
-                if (innerDepth == 0) {
-                    @Suppress("UNCHECKED_CAST")
-                    val tabs = it.args[0] as? List<Any> ?: return@before
-                    it.args[0] = ClassicSubscriptionsLayoutPatch.filterBrowseTabs(tabs)
-                }
-            }
-        })
+        // The tab protos are filtered instead of the browse response,
+        // because the response would lose the proto extensions if it's parsed again.
+        addBrowseResponseTabsHook(ClassicSubscriptionsLayoutPatch::filterBrowseTabs)
 
         // Navigation bar used before the guide response is loaded.
         insertLiteralOverride(45780222L, ClassicSubscriptionsLayoutPatch::hideOfflineSubscriptionsButton)
