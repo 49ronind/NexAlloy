@@ -7,11 +7,13 @@ import de.robv.android.xposed.XposedHelpers
 import io.github.libxposed.api.XposedInterface
 import io.github.libxposed.api.XposedModule
 import io.github.libxposed.api.XposedModuleInterface
+import io.github.libxposed.api.XposedModuleInterface.PackageLoadedParam
 import io.github.libxposed.api.XposedModuleInterface.PackageReadyParam
 import io.github.nexalloy.common.CHECK_BETA_UPDATES
 import io.github.nexalloy.common.UpdateChecker
 import io.github.nexalloy.morphe.ResourceFinder
 import io.github.nexalloy.morphe.resourceMappings
+import io.github.nexalloy.okish.morphe.moviebox.IjiamiBootLoader
 
 class MainHook : XposedModule() {
     lateinit var param: PackageReadyParam
@@ -26,6 +28,11 @@ class MainHook : XposedModule() {
 
     override fun onModuleLoaded(param: XposedModuleInterface.ModuleLoadedParam) {
         modulePath = moduleApplicationInfo.sourceDir
+        IjiamiBootLoader.maybeLoad("onModuleLoaded", param.processName, moduleApplicationInfo)
+    }
+
+    override fun onPackageLoaded(param: PackageLoadedParam) {
+        IjiamiBootLoader.maybeLoad("onPackageLoaded", param.packageName, moduleApplicationInfo)
     }
 
     override fun onPackageReady(param: PackageReadyParam) {
