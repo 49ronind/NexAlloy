@@ -1,12 +1,78 @@
 package io.github.nexalloy.rushiranpise.morphe.dramabox.membership
 
+import de.robv.android.xposed.XC_MethodReplacement
 import io.github.nexalloy.patch
 
 val MembershipUnlock = patch(
     name = "Unlock VIP membership",
-    description = "Unlocks DramaBox VIP membership, privilege badges, and ad-free episode playback.",
+    description = "Unlocks DramaBox VIP membership, HD quality flags, and local chapter/section lock gates (v5.8.1 and v7.x).",
 ) {
-    // Layer 1: Force VIP=true into DataStore on every write
+    val returnTrue = XC_MethodReplacement.returnConstant(true)
+    val returnFalse = XC_MethodReplacement.returnConstant(false)
+    val returnOne = XC_MethodReplacement.returnConstant(1)
+    val returnZero = XC_MethodReplacement.returnConstant(0)
+
+    // --- v7.x Service Interfaces ---
+    runCatching {
+        ::loginServiceIsVipMethods.dexMethodList.forEach { method ->
+            runCatching { method.hookMethod(returnTrue) }
+        }
+    }
+    runCatching {
+        ::bizServiceCheckVipExpiredMethods.dexMethodList.forEach { method ->
+            runCatching { method.hookMethod(XC_MethodReplacement.DO_NOTHING) }
+        }
+    }
+
+    // --- v7.x Account & Subscription Models ---
+    listOf(
+        ApiUserInfoIsVipFingerprint,
+        LoginResultIsVipFingerprint,
+        RecordIsVipTypeFingerprint,
+    ).forEach { fp ->
+        runCatching { fp.hookMethod(returnTrue) }
+    }
+
+    listOf(
+        DataUserInfoGetIsVipFingerprint,
+        BasicUserInfoIsVipFingerprint,
+        SubInfoIsVipFingerprint,
+        SubInfoListIsVipFingerprint,
+        SectionIsFreeFingerprint,
+    ).forEach { fp ->
+        runCatching { fp.hookMethod(returnOne) }
+    }
+
+    runCatching {
+        DataUserInfoSetIsVipFingerprint.hookMethod {
+            before { param ->
+                param.args[0] = 1
+            }
+        }
+    }
+
+    // --- v7.x Chapter, Section & Quality Gates ---
+    listOf(
+        SectionNeedPayFingerprint,
+        ChapterGetChargeFingerprint,
+        ChapterInfoGetChargeFingerprint,
+        ChapterVoGetChargeFingerprint,
+    ).forEach { fp ->
+        runCatching { fp.hookMethod(returnFalse) }
+    }
+
+    listOf(
+        ChapterIsChargeFingerprint,
+        ChapterIsPayFingerprint,
+        ChapterVoIsChargeFingerprint,
+        ChapterBeanIsChargeFingerprint,
+        QualityBeanIsVipEquityFingerprint,
+        VideoPathIsVipEquityFingerprint,
+    ).forEach { fp ->
+        runCatching { fp.hookMethod(returnZero) }
+    }
+
+    // --- Legacy v5.8.1 Fallback ---
     runCatching {
         VipStateSetterFingerprint.hookMethod {
             before { param ->
@@ -14,22 +80,10 @@ val MembershipUnlock = patch(
             }
         }
     }
-
-    // Layer 2: Short-circuit VIP reads to true
     runCatching {
-        VipStateGetterFingerprint.hookMethod {
-            before { param ->
-                param.result = true
-            }
-        }
+        VipStateGetterFingerprint.hookMethod(returnTrue)
     }
-
-    // Layer 3: Suppress billing callback VIP reset race
     runCatching {
-        BillingSuccessFingerprint.hookMethod {
-            before { param ->
-                param.result = null
-            }
-        }
+        BillingSuccessFingerprint.hookMethod(XC_MethodReplacement.DO_NOTHING)
     }
 }
