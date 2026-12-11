@@ -5,16 +5,23 @@ import io.github.nexalloy.patch
 
 val MembershipUnlock = patch(
     name = "Unlock VIP membership",
-    description = "Unlocks DramaBox VIP membership, HD quality flags, and local chapter/section lock gates (v5.8.1 and v7.x).",
+    description = "Unlocks DramaBox VIP membership, global DataStore VIP state, 1080p HD quality, and episode charge/lock gates (v5.8.1 and v7.x).",
 ) {
     val returnTrue = XC_MethodReplacement.returnConstant(true)
     val returnFalse = XC_MethodReplacement.returnConstant(false)
-    val returnOne = XC_MethodReplacement.returnConstant(1)
     val returnZero = XC_MethodReplacement.returnConstant(0)
+    val returnOne = XC_MethodReplacement.returnConstant(1)
+    val returnTwo = XC_MethodReplacement.returnConstant(2)
+    val returnThree = XC_MethodReplacement.returnConstant(3)
 
-    // --- v7.x Service Interfaces ---
+    // --- v7.x Service Interfaces & Global DataStore VIP Getter ---
     runCatching {
         ::loginServiceIsVipMethods.dexMethodList.forEach { method ->
+            runCatching { method.hookMethod(returnTrue) }
+        }
+    }
+    runCatching {
+        ::globalVipStateGetterMethods.dexMethodList.forEach { method ->
             runCatching { method.hookMethod(returnTrue) }
         }
     }
@@ -24,11 +31,12 @@ val MembershipUnlock = patch(
         }
     }
 
-    // --- v7.x Account & Subscription Models ---
+    // --- v7.x Account, MemberType & Subscription Models ---
     listOf(
         ApiUserInfoIsVipFingerprint,
         LoginResultIsVipFingerprint,
         RecordIsVipTypeFingerprint,
+        AlbumDataGetVipFingerprint,
     ).forEach { fp ->
         runCatching { fp.hookMethod(returnTrue) }
     }
@@ -38,9 +46,28 @@ val MembershipUnlock = patch(
         BasicUserInfoIsVipFingerprint,
         SubInfoIsVipFingerprint,
         SubInfoListIsVipFingerprint,
-        SectionIsFreeFingerprint,
+        AlbumDataIsVipFingerprint,
+        DramaPurchaseIsVipFingerprint,
+        DramaPurchaseChangeSubStatusFingerprint,
+        DramaPurchaseAllBonusFingerprint,
+        DramaPurchaseAllCoinsFingerprint,
     ).forEach { fp ->
         runCatching { fp.hookMethod(returnOne) }
+    }
+
+    runCatching {
+        DramaPurchaseMembershipStatusFingerprint.hookMethod(returnTwo)
+    }
+
+    listOf(
+        DataUserInfoMemberTypeFingerprint,
+        BasicUserInfoMemberTypeFingerprint,
+        BillingParamsInfoMemberTypeFingerprint,
+        SubscribeInfoMemberTypeFingerprint,
+        RechargePopUpMemberTypeFingerprint,
+        DramaPurchaseMemberTypeFingerprint,
+    ).forEach { fp ->
+        runCatching { fp.hookMethod(returnThree) }
     }
 
     runCatching {
@@ -51,17 +78,19 @@ val MembershipUnlock = patch(
         }
     }
 
-    // --- v7.x Chapter, Section & Quality Gates ---
+    // --- v7.x Album, Chapter & HD Quality Gates ---
     listOf(
-        SectionNeedPayFingerprint,
-        ChapterGetChargeFingerprint,
-        ChapterInfoGetChargeFingerprint,
-        ChapterVoGetChargeFingerprint,
+        AlbumDataNeedCuttingTipFingerprint,
+        AlbumDataNeedInteractionTipFingerprint,
+        AlbumDataNeedTriggerWarnTipFingerprint,
     ).forEach { fp ->
         runCatching { fp.hookMethod(returnFalse) }
     }
 
     listOf(
+        RechargePopUpNeedPopUpFingerprint,
+        ChapterGetLockUiFingerprint,
+        ChapterNeedInterstitialAdFingerprint,
         ChapterIsChargeFingerprint,
         ChapterIsPayFingerprint,
         ChapterVoIsChargeFingerprint,

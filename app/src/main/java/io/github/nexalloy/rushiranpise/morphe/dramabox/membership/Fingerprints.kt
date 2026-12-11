@@ -28,7 +28,7 @@ object BillingSuccessFingerprint : Fingerprint(
 )
 
 // =============================================================================
-// v7.x (7.3.0+) Service Interfaces (R8-Rename-Safe)
+// v7.x (7.3.0+) Service Interfaces & Global DataStore VIP Getter (R8-Safe)
 // =============================================================================
 
 val loginServiceIsVipMethods = findMethodListDirect {
@@ -43,6 +43,31 @@ val loginServiceIsVipMethods = findMethodListDirect {
             paramCount = 0
         }
     }
+}
+
+/**
+ * Resolves the underlying global DataStore VIP getter (e.g. Lyg/a;->e1()Z on 7.3.0)
+ * by following the ()Z invoke inside ILoginService.isVip(), surviving R8 renames.
+ */
+val globalVipStateGetterMethods = findMethodListDirect {
+    findClass {
+        matcher {
+            addInterface("com.storymatrix.drama.api.login.ILoginService")
+        }
+    }.findMethod {
+        matcher {
+            name = "isVip"
+            returnType = "boolean"
+            paramCount = 0
+        }
+    }.flatMap { isVipMethod ->
+        isVipMethod.invokes.filter { invoked ->
+            invoked.returnTypeName == "boolean" &&
+                invoked.paramCount == 0 &&
+                !invoked.className.startsWith("java.") &&
+                !invoked.className.startsWith("android.")
+        }
+    }.distinctBy { it.descriptor }
 }
 
 val bizServiceCheckVipExpiredMethods = findMethodListDirect {
@@ -60,7 +85,7 @@ val bizServiceCheckVipExpiredMethods = findMethodListDirect {
 }
 
 // =============================================================================
-// v7.x (7.3.0+) Account & Subscription Models
+// v7.x (7.3.0+) Account, MemberType & Subscription Models
 // =============================================================================
 
 object ApiUserInfoIsVipFingerprint : Fingerprint(
@@ -91,9 +116,51 @@ object DataUserInfoSetIsVipFingerprint : Fingerprint(
     parameters = listOf("I"),
 )
 
+object DataUserInfoMemberTypeFingerprint : Fingerprint(
+    definingClass = "Lcom/lib/data/UserInfo;",
+    name = "getMemberType",
+    returnType = "Ljava/lang/Integer;",
+    parameters = emptyList(),
+)
+
 object BasicUserInfoIsVipFingerprint : Fingerprint(
     definingClass = "Lcom/lib/data/BasicUserInfo;",
     name = "isVip",
+    returnType = "Ljava/lang/Integer;",
+    parameters = emptyList(),
+)
+
+object BasicUserInfoMemberTypeFingerprint : Fingerprint(
+    definingClass = "Lcom/lib/data/BasicUserInfo;",
+    name = "getMemberType",
+    returnType = "Ljava/lang/Integer;",
+    parameters = emptyList(),
+)
+
+object BillingParamsInfoMemberTypeFingerprint : Fingerprint(
+    definingClass = "Lcom/lib/data/BillingParamsInfo;",
+    name = "getMemberType",
+    returnType = "Ljava/lang/Integer;",
+    parameters = emptyList(),
+)
+
+object SubscribeInfoMemberTypeFingerprint : Fingerprint(
+    definingClass = "Lcom/lib/data/SubscribeInfo;",
+    name = "getMemberType",
+    returnType = "Ljava/lang/Integer;",
+    parameters = emptyList(),
+)
+
+object RechargePopUpMemberTypeFingerprint : Fingerprint(
+    definingClass = "Lcom/lib/data/RechargePopUp;",
+    name = "getMemberType",
+    returnType = "Ljava/lang/Integer;",
+    parameters = emptyList(),
+)
+
+object RechargePopUpNeedPopUpFingerprint : Fingerprint(
+    definingClass = "Lcom/lib/data/RechargePopUp;",
+    name = "getNeedPopUp",
     returnType = "Ljava/lang/Integer;",
     parameters = emptyList(),
 )
@@ -119,28 +186,98 @@ object RecordIsVipTypeFingerprint : Fingerprint(
     parameters = emptyList(),
 )
 
-// =============================================================================
-// v7.x (7.3.0+) Chapter, Section & Quality Gates
-// =============================================================================
-
-object SectionNeedPayFingerprint : Fingerprint(
-    definingClass = "Lcom/lib/data/SectionKt;",
-    name = "needPay",
-    returnType = "Z",
-    parameters = listOf("Lcom/lib/data/Select;"),
-)
-
-object SectionIsFreeFingerprint : Fingerprint(
-    definingClass = "Lcom/lib/data/Section;",
-    name = "isFree",
+object DramaPurchaseIsVipFingerprint : Fingerprint(
+    definingClass = "Lcom/lib/recharge/bean/DramaPurchase;",
+    name = "isVip",
     returnType = "Ljava/lang/Integer;",
     parameters = emptyList(),
 )
 
-object ChapterGetChargeFingerprint : Fingerprint(
-    definingClass = "Lcom/lib/data/Chapter;",
-    name = "getChargeChapter",
+object DramaPurchaseMemberTypeFingerprint : Fingerprint(
+    definingClass = "Lcom/lib/recharge/bean/DramaPurchase;",
+    name = "getMemberType",
+    returnType = "Ljava/lang/Integer;",
+    parameters = emptyList(),
+)
+
+object DramaPurchaseMembershipStatusFingerprint : Fingerprint(
+    definingClass = "Lcom/lib/recharge/bean/DramaPurchase;",
+    name = "getMembershipStatus",
+    returnType = "Ljava/lang/Integer;",
+    parameters = emptyList(),
+)
+
+object DramaPurchaseChangeSubStatusFingerprint : Fingerprint(
+    definingClass = "Lcom/lib/recharge/bean/DramaPurchase;",
+    name = "getChangeSubscriptionStatus",
+    returnType = "Ljava/lang/Integer;",
+    parameters = emptyList(),
+)
+
+object DramaPurchaseAllBonusFingerprint : Fingerprint(
+    definingClass = "Lcom/lib/recharge/bean/DramaPurchase;",
+    name = "getAllBonus",
+    returnType = "Ljava/lang/Integer;",
+    parameters = emptyList(),
+)
+
+object DramaPurchaseAllCoinsFingerprint : Fingerprint(
+    definingClass = "Lcom/lib/recharge/bean/DramaPurchase;",
+    name = "getAllCoins",
+    returnType = "Ljava/lang/Integer;",
+    parameters = emptyList(),
+)
+
+// =============================================================================
+// v7.x (7.3.0+) Album, Chapter & HD Quality Gates
+// =============================================================================
+
+object AlbumDataGetVipFingerprint : Fingerprint(
+    definingClass = "Lcom/lib/data/AlbumData;",
+    name = "getVip",
     returnType = "Ljava/lang/Boolean;",
+    parameters = emptyList(),
+)
+
+object AlbumDataIsVipFingerprint : Fingerprint(
+    definingClass = "Lcom/lib/data/AlbumData;",
+    name = "isVip",
+    returnType = "Ljava/lang/Integer;",
+    parameters = emptyList(),
+)
+
+object AlbumDataNeedCuttingTipFingerprint : Fingerprint(
+    definingClass = "Lcom/lib/data/AlbumData;",
+    name = "getNeedCuttingTip",
+    returnType = "Ljava/lang/Boolean;",
+    parameters = emptyList(),
+)
+
+object AlbumDataNeedInteractionTipFingerprint : Fingerprint(
+    definingClass = "Lcom/lib/data/AlbumData;",
+    name = "getNeedInteractionTip",
+    returnType = "Ljava/lang/Boolean;",
+    parameters = emptyList(),
+)
+
+object AlbumDataNeedTriggerWarnTipFingerprint : Fingerprint(
+    definingClass = "Lcom/lib/data/AlbumData;",
+    name = "getNeedTriggerWarnTip",
+    returnType = "Ljava/lang/Boolean;",
+    parameters = emptyList(),
+)
+
+object ChapterGetLockUiFingerprint : Fingerprint(
+    definingClass = "Lcom/lib/data/Chapter;",
+    name = "getLockUi",
+    returnType = "Ljava/lang/Integer;",
+    parameters = emptyList(),
+)
+
+object ChapterNeedInterstitialAdFingerprint : Fingerprint(
+    definingClass = "Lcom/lib/data/Chapter;",
+    name = "getNeedInterstitialAd",
+    returnType = "Ljava/lang/Integer;",
     parameters = emptyList(),
 )
 
@@ -155,20 +292,6 @@ object ChapterIsPayFingerprint : Fingerprint(
     definingClass = "Lcom/lib/data/Chapter;",
     name = "isPay",
     returnType = "Ljava/lang/Integer;",
-    parameters = emptyList(),
-)
-
-object ChapterInfoGetChargeFingerprint : Fingerprint(
-    definingClass = "Lcom/lib/data/ChapterInfo;",
-    name = "getChargeChapter",
-    returnType = "Z",
-    parameters = emptyList(),
-)
-
-object ChapterVoGetChargeFingerprint : Fingerprint(
-    definingClass = "Lcom/lib/data/ChapterVo;",
-    name = "getChargeChapter",
-    returnType = "Z",
     parameters = emptyList(),
 )
 
