@@ -8,7 +8,6 @@ import io.github.nexalloy.morphe.newx.NewXPatches
 import io.github.nexalloy.morphe.youtube.YouTubePatches
 import io.github.nexalloy.revanced.googlephotos.GooglePhotosPatches
 import io.github.nexalloy.revanced.meta.MetaPatches
-import io.github.nexalloy.okish.morphe.moviebox.MovieBoxPatches
 import io.github.nexalloy.rushiranpise.morphe.dramabox.DramaBoxPatches
 import io.github.nexalloy.rushiranpise.morphe.adguard.AdGuardPatches
 import io.github.nexalloy.rushiranpise.morphe.sdmaidse.SdMaidSePatches
@@ -28,7 +27,6 @@ class AppPatchInfo(
 )
 
 val appPatchConfigurations: List<AppPatchInfo> = listOf(
-    AppPatchInfo("MovieBox", "com.community.oneroom", MovieBoxPatches),
     AppPatchInfo("DramaBox", "com.storymatrix.drama", DramaBoxPatches),
     AppPatchInfo("AdGuard", "com.adguard.android", AdGuardPatches),
     AppPatchInfo("SD Maid SE", "eu.darken.sdmse", SdMaidSePatches),
