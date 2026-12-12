@@ -26,6 +26,7 @@
         <package android:name="com.halo.reels.movie.fast.pro" />
         <package android:name="com.freereels.app" />
         <package android:name="com.lemon.lvoverseas" />
+        <package android:name="com.truecaller" />
     </queries>
 
     <application

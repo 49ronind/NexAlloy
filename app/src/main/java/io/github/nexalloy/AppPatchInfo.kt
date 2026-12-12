@@ -18,6 +18,7 @@ import io.github.nexalloy.v4n1x.morphe.soundcloud.shared.Constants.PACKAGE_NAME 
 import io.github.nexalloy.epxec.morphe.haloreelspro.HaloReelsProPatches
 import io.github.nexalloy.epxec.morphe.freereels.FreeReelsPatches
 import io.github.nexalloy.kveld9.morphe.capcut.CapCutPatches
+import io.github.nexalloy.heval99.morphe.truecaller.TruecallerPatches
 
 class AppPatchInfo(
     val appName: String,
@@ -44,6 +45,7 @@ val appPatchConfigurations: List<AppPatchInfo> = listOf(
     AppPatchInfo("Halo Reels Pro", "com.halo.reels.movie.fast.pro", HaloReelsProPatches),
     AppPatchInfo("FreeReels", "com.freereels.app", FreeReelsPatches),
     AppPatchInfo("CapCut", "com.lemon.lvoverseas", CapCutPatches),
+    AppPatchInfo("Truecaller", "com.truecaller", TruecallerPatches),
 )
 
 val patchesByPackage: Map<String, Array<Patch>> = appPatchConfigurations.associate { it.packageName to it.patches }

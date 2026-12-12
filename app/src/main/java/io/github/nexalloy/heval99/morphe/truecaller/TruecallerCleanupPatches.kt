@@ -1,0 +1,127 @@
+package io.github.nexalloy.heval99.morphe.truecaller
+
+import de.robv.android.xposed.XC_MethodHook
+import de.robv.android.xposed.XC_MethodReplacement
+import de.robv.android.xposed.XposedHelpers
+import io.github.nexalloy.patch
+
+val HidePromotions = patch(
+    name = "Hide Promotions",
+    description = "Hides promo banners, referral gates, share/invite cards, Gold gift promos, and Who Viewed Me notification experiments.",
+) {
+    val returnFalse = XC_MethodReplacement.returnConstant(false)
+
+    // 1. Promo & notification feature toggles
+    TruecallerRuntimeState.featureToggleOverrides["featurePersonalSafetyPromo"] = false
+    TruecallerRuntimeState.featureToggleOverrides["featureAcsWhoViewedMeBanner"] = false
+    TruecallerRuntimeState.featureToggleOverrides["featureReferralNavDrawer"] = false
+    TruecallerRuntimeState.featureToggleOverrides["featureRedeemPromo"] = false
+    TruecallerRuntimeState.featureToggleOverrides["featureGoldPremiumGift"] = false
+    TruecallerRuntimeState.featureToggleOverrides["featureVerifiedBusinessAwareness"] = false
+    TruecallerRuntimeState.featureToggleOverrides["featureBizPriorityCallAwareness"] = false
+    TruecallerRuntimeState.featureToggleOverrides["DisableWVMNotifications_65487"] = true
+
+    // 2. Per-context referral gate -> false
+    runCatching {
+        ::referralContextGateMethod.hookMethod(returnFalse)
+    }
+
+    // 3. Search history Share & Invite cards -> false
+    runCatching {
+        ::feedbackShareCardMethod.hookMethod(returnFalse)
+    }
+    runCatching {
+        ::feedbackInviteCardMethod.hookMethod(returnFalse)
+    }
+}
+
+val HideSurveys = patch(
+    name = "Hide Surveys",
+    description = "Disables Truecaller feedback survey eligibility checks across details, block, and after-call screens.",
+) {
+    runCatching {
+        ::surveyEligibilityMethod.hookMethod(XC_MethodReplacement.returnConstant(false))
+    }
+}
+
+val HideScamFeed = patch(
+    name = "Hide Scam Feed",
+    description = "Turns off the Scam Feed master feature switch, hiding its tab and notifications.",
+) {
+    runCatching {
+        ::scamFeedFeatureMethod.hookMethod(XC_MethodReplacement.returnConstant(false))
+    }
+}
+
+val DisableUpdatePrompts = patch(
+    name = "Disable Update Prompts",
+    description = "Disables soft and forced in-app update prompts by returning false/NONE.",
+) {
+    runCatching {
+        ::startUpdateMethod.hookMethod(
+            XC_MethodReplacement.returnConstant(java.lang.Boolean.FALSE)
+        )
+    }
+
+    runCatching {
+        val noneUpdateType = classLoader.loadClass(FORCED_UPDATE_TYPE_CLASS)
+            .getField("NONE")
+            .get(null)
+        if (noneUpdateType != null) {
+            ::forcedUpdateTypeMethod.hookMethod(XC_MethodReplacement.returnConstant(noneUpdateType))
+        }
+    }
+}
+
+val ApplySharedOverrides = patch(
+    name = "",
+    description = "Internal runner for Truecaller feature toggle resolvers and privacy/telemetry SharedPreferences overrides.",
+) {
+    // Unified feature-toggle resolver hook (single hook per resolver, O(1) lookup)
+    if (TruecallerRuntimeState.featureToggleOverrides.isNotEmpty()) {
+        runCatching {
+            ::featureToggleResolverMethods.dexMethodList.forEach { method ->
+                runCatching {
+                    method.hookMethod {
+                        before { param ->
+                            val key = param.args.getOrNull(0) as? String ?: return@before
+                            val override = TruecallerRuntimeState.featureToggleOverrides[key]
+                            if (override != null) {
+                                param.result = override
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Unified SharedPreferencesImpl.getBoolean hook (forced values + privacy default fallbacks)
+    if (TruecallerRuntimeState.forcedBooleanPrefs.isNotEmpty() ||
+        TruecallerRuntimeState.defaultBooleanPrefs.isNotEmpty()
+    ) {
+        runCatching {
+            XposedHelpers.findAndHookMethod(
+                "android.app.SharedPreferencesImpl",
+                classLoader,
+                "getBoolean",
+                String::class.java,
+                java.lang.Boolean.TYPE,
+                object : XC_MethodHook() {
+                    override fun beforeHookedMethod(param: MethodHookParam) {
+                        val key = param.args[0] as? String ?: return
+                        val forced = TruecallerRuntimeState.forcedBooleanPrefs[key]
+                        if (forced != null) {
+                            param.result = forced
+                            return
+                        }
+                        val defaultOverride = TruecallerRuntimeState.defaultBooleanPrefs[key]
+                        if (defaultOverride != null) {
+                            param.args[1] = defaultOverride
+                        }
+                    }
+                }
+            )
+        }
+    }
+}
