@@ -3,6 +3,6 @@ package io.github.nexalloy.epxec.morphe.freereels
 import io.github.nexalloy.Patch
 import io.github.nexalloy.epxec.morphe.freereels.premium.EnableVipAndDownload
 
-val FreeReelsPatches = arrayOf<Patch>(
+val FreeReelsPatches: Array<Patch> = arrayOf(
     EnableVipAndDownload,
 )

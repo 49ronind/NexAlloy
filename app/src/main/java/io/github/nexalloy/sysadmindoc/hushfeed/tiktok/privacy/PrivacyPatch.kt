@@ -15,6 +15,13 @@ import java.util.Locale
 private const val LOCAL_TELEMETRY_URL = "https://localhost/"
 private const val DELIVERED_PRIORITY_DATA = "{\"message\":\"success\",\"magic_tag\":\"ss_app_log\"}"
 
+private fun resolveTargetUnit(classLoader: ClassLoader): Any? = runCatching {
+    val unitClass = classLoader.loadClass("kotlin.Unit")
+    unitClass.declaredFields.firstOrNull {
+        Modifier.isStatic(it.modifiers) && it.type == unitClass
+    }?.apply { isAccessible = true }?.get(null)
+}.getOrNull()
+
 private fun hasTelemetryLabel(url: String): Boolean {
     val schemeEnd = url.indexOf("://")
     val start = if (schemeEnd < 0) 0 else schemeEnd + 3
@@ -114,11 +121,12 @@ val DisableTelemetry = patch(
         }
     }
 
-    // Orbu SDK log upload -> Unit
+    // Orbu SDK log upload -> target app's kotlin.Unit
     runCatching {
+        val targetUnit = resolveTargetUnit(classLoader) ?: return@runCatching
         OrbuLogSendFingerprint.hookMethod {
             before { param ->
-                param.result = Unit
+                param.result = targetUnit
             }
         }
     }
@@ -383,9 +391,10 @@ val HideReadReceipts = patch(
         }
     }
     runCatching {
+        val targetUnit = resolveTargetUnit(classLoader) ?: return@runCatching
         GreetingCardOpenedSendFingerprint.hookMethod {
             before { param ->
-                param.result = Unit
+                param.result = targetUnit
             }
         }
     }

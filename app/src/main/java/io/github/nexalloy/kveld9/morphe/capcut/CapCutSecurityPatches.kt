@@ -64,12 +64,20 @@ val SkipUnsafePackageWarning = patch(
     }
 }
 
+private fun resolveTargetUnit(classLoader: ClassLoader): Any? = runCatching {
+    val unitClass = classLoader.loadClass("kotlin.Unit")
+    unitClass.declaredFields.firstOrNull {
+        Modifier.isStatic(it.modifiers) && it.type == unitClass
+    }?.apply { isAccessible = true }?.get(null)
+}.getOrNull()
+
 val BypassAntiHookChecks = patch(
     name = "Bypass Anti-Hook & Cracking Checks",
     description = "Disables Godzilla hook detection, CrackingInterceptor dialogs/verdicts, PGL tamper checks, and forced update gates.",
 ) {
     val returnFalse = XC_MethodReplacement.returnConstant(false)
-    val returnUnit = XC_MethodReplacement.returnConstant(Unit)
+    val targetUnit = resolveTargetUnit(classLoader)
+    val returnUnit = targetUnit?.let { XC_MethodReplacement.returnConstant(it) }
 
     listOf(
         GodzillaHookedTagFingerprint,
@@ -87,12 +95,14 @@ val BypassAntiHookChecks = patch(
         runCatching { fp.hookMethod(XC_MethodReplacement.DO_NOTHING) }
     }
 
-    listOf(
-        CrackingDialogRenderFingerprint,
-        PainterInjectSignatureBlFingerprint,
-        PainterInitReportFingerprint,
-    ).forEach { fp ->
-        runCatching { fp.hookMethod(returnUnit) }
+    if (returnUnit != null) {
+        listOf(
+            CrackingDialogRenderFingerprint,
+            PainterInjectSignatureBlFingerprint,
+            PainterInitReportFingerprint,
+        ).forEach { fp ->
+            runCatching { fp.hookMethod(returnUnit) }
+        }
     }
 
     runCatching {
