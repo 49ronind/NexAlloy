@@ -4,12 +4,10 @@ import de.robv.android.xposed.XC_MethodReplacement
 import io.github.nexalloy.patch
 
 private const val MAX_EXPIRE_TIMESTAMP = 5195982755840L
-private const val MAX_POINTS = 9999999
-private const val MAX_BALANCE = 999999999
 
 val MembershipUnlock = patch(
     name = "Unlock VIP membership",
-    description = "Unlocks DramaBox VIP membership, MembershipCardInfo/CenterBean status, balances, expiry timestamps, 1080p HD quality, and episode charge/lock gates (v5.8.1 and v7.3.0+).",
+    description = "Unlocks DramaBox VIP membership, UnlockData next-chapter transitions, MembershipCardInfo/CenterBean status, expiry timestamps, 1080p HD quality, and episode charge/lock gates (v7.2.0+).",
 ) {
     val returnTrue = XC_MethodReplacement.returnConstant(true)
     val returnFalse = XC_MethodReplacement.returnConstant(false)
@@ -18,8 +16,6 @@ val MembershipUnlock = patch(
     val returnTwo = XC_MethodReplacement.returnConstant(2)
     val returnThree = XC_MethodReplacement.returnConstant(3)
     val returnEmptyString = XC_MethodReplacement.returnConstant("")
-    val returnMaxPoints = XC_MethodReplacement.returnConstant(MAX_POINTS)
-    val returnMaxBalance = XC_MethodReplacement.returnConstant(MAX_BALANCE)
     val returnMaxExpire = XC_MethodReplacement.returnConstant(MAX_EXPIRE_TIMESTAMP)
 
     // --- v7.x Service Interfaces ---
@@ -44,7 +40,6 @@ val MembershipUnlock = patch(
 
     // --- v7.x MembershipCardInfo & MembershipCenterBean ---
     listOf(
-        MembershipCardClaimedPointsFingerprint,
         MembershipCardIsMemFingerprint,
         MembershipCenterIsMemFingerprint,
     ).forEach { fp ->
@@ -61,10 +56,6 @@ val MembershipUnlock = patch(
         runCatching { fp.hookMethod(returnTwo) }
     }
 
-    runCatching {
-        MembershipCardPointsFingerprint.hookMethod(returnMaxPoints)
-    }
-
     listOf(
         MembershipCardExpireTimestampFingerprint,
         SubscribeInfoRemainTimeFingerprint,
@@ -73,7 +64,7 @@ val MembershipUnlock = patch(
         runCatching { fp.hookMethod(returnMaxExpire) }
     }
 
-    // --- v7.x Account, MemberType, Balance & Subscription Models ---
+    // --- v7.x Account, MemberType & Subscription Models ---
     listOf(
         ApiUserInfoIsVipFingerprint,
         LoginResultIsVipFingerprint,
@@ -91,17 +82,8 @@ val MembershipUnlock = patch(
         AlbumDataIsVipFingerprint,
         DramaPurchaseIsVipFingerprint,
         DramaPurchaseChangeSubStatusFingerprint,
-        DramaPurchaseAllBonusFingerprint,
-        DramaPurchaseAllCoinsFingerprint,
     ).forEach { fp ->
         runCatching { fp.hookMethod(returnOne) }
-    }
-
-    listOf(
-        BasicUserInfoCoinsFingerprint,
-        BasicUserInfoBonusFingerprint,
-    ).forEach { fp ->
-        runCatching { fp.hookMethod(returnMaxBalance) }
     }
 
     listOf(
@@ -150,20 +132,5 @@ val MembershipUnlock = patch(
         VideoPathIsVipEquityFingerprint,
     ).forEach { fp ->
         runCatching { fp.hookMethod(returnZero) }
-    }
-
-    // --- Legacy v5.8.1 Fallback ---
-    runCatching {
-        VipStateSetterFingerprint.hookMethod {
-            before { param ->
-                param.args[0] = true
-            }
-        }
-    }
-    runCatching {
-        VipStateGetterFingerprint.hookMethod(returnTrue)
-    }
-    runCatching {
-        BillingSuccessFingerprint.hookMethod(XC_MethodReplacement.DO_NOTHING)
     }
 }

@@ -7,31 +7,7 @@ import org.luckypray.dexkit.DexAccessFlags
 private const val NON_CONCRETE_MASK = DexAccessFlags.ABSTRACT or DexAccessFlags.NATIVE
 
 // =============================================================================
-// Legacy v5.8.1 Fallback Fingerprints
-// =============================================================================
-
-object VipStateGetterFingerprint : Fingerprint(
-    definingClass = "LZ6/dramabox;",
-    name = "s2",
-    returnType = "Z",
-)
-
-object VipStateSetterFingerprint : Fingerprint(
-    definingClass = "LZ6/dramabox;",
-    name = "E7",
-    returnType = "V",
-    parameters = listOf("Z"),
-)
-
-object BillingSuccessFingerprint : Fingerprint(
-    definingClass = "Lx9/switch;",
-    name = "l1",
-    returnType = "V",
-    parameters = listOf("Lcom/lib/recharge/bean/DramaPurchase;"),
-)
-
-// =============================================================================
-// v7.x (7.3.0+) Service Interfaces (R8-Safe)
+// v7.x (7.2.0 / 7.3.0+) Service Interfaces (R8-Safe)
 // =============================================================================
 // Note: Do NOT hook ILoginService.isVip() / global DataStore VIP getter (Lyg/a;->e1()Z):
 // forcing e1()=true sends "vip":true to the unlock API (LUj/q0) and switches
@@ -74,20 +50,6 @@ object MembershipCardExpireTimestampFingerprint : Fingerprint(
     definingClass = "Lcom/lib/data/membership/MembershipCardInfo;",
     name = "getMemberExpireTimeStamp",
     returnType = "Ljava/lang/Long;",
-    parameters = emptyList(),
-)
-
-object MembershipCardPointsFingerprint : Fingerprint(
-    definingClass = "Lcom/lib/data/membership/MembershipCardInfo;",
-    name = "getPoints",
-    returnType = "Ljava/lang/Integer;",
-    parameters = emptyList(),
-)
-
-object MembershipCardClaimedPointsFingerprint : Fingerprint(
-    definingClass = "Lcom/lib/data/membership/MembershipCardInfo;",
-    name = "getClaimedPoints",
-    returnType = "Ljava/lang/Boolean;",
     parameters = emptyList(),
 )
 
@@ -232,20 +194,6 @@ object BasicUserInfoMemberTypeFingerprint : Fingerprint(
     parameters = emptyList(),
 )
 
-object BasicUserInfoCoinsFingerprint : Fingerprint(
-    definingClass = "Lcom/lib/data/BasicUserInfo;",
-    name = "getCoins",
-    returnType = "I",
-    parameters = emptyList(),
-)
-
-object BasicUserInfoBonusFingerprint : Fingerprint(
-    definingClass = "Lcom/lib/data/BasicUserInfo;",
-    name = "getBonus",
-    returnType = "I",
-    parameters = emptyList(),
-)
-
 object BillingParamsInfoMemberTypeFingerprint : Fingerprint(
     definingClass = "Lcom/lib/data/BillingParamsInfo;",
     name = "getMemberType",
@@ -337,22 +285,8 @@ object DramaPurchaseChangeSubStatusFingerprint : Fingerprint(
     parameters = emptyList(),
 )
 
-object DramaPurchaseAllBonusFingerprint : Fingerprint(
-    definingClass = "Lcom/lib/recharge/bean/DramaPurchase;",
-    name = "getAllBonus",
-    returnType = "Ljava/lang/Integer;",
-    parameters = emptyList(),
-)
-
-object DramaPurchaseAllCoinsFingerprint : Fingerprint(
-    definingClass = "Lcom/lib/recharge/bean/DramaPurchase;",
-    name = "getAllCoins",
-    returnType = "Ljava/lang/Integer;",
-    parameters = emptyList(),
-)
-
 // =============================================================================
-// v7.x (7.3.0+) Album, Chapter & HD Quality Gates
+// v7.x (7.2.0 / 7.3.0+) Album, Chapter & HD Quality Gates
 // =============================================================================
 
 object AlbumDataGetVipFingerprint : Fingerprint(
