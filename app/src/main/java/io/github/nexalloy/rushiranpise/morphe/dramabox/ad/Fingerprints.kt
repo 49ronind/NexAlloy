@@ -40,6 +40,8 @@ object WebAdBeanSetShowRewardedFingerprint : Fingerprint(
     parameters = listOf("Z"),
 )
 
+private const val NON_CONCRETE_MASK = DexAccessFlags.ABSTRACT or DexAccessFlags.NATIVE
+
 val adServiceBooleanDisableMethods = findMethodListDirect {
     findClass {
         matcher {
@@ -50,7 +52,8 @@ val adServiceBooleanDisableMethods = findMethodListDirect {
             returnType = "boolean"
         }
     }.filter {
-        it.name in setOf("isInterstitialEnabled", "hasConfiguredAd", "hasNativeAd")
+        (it.accessFlags and NON_CONCRETE_MASK) == 0 &&
+            it.name in setOf("isInterstitialEnabled", "hasConfiguredAd", "hasNativeAd")
     }
 }
 
@@ -64,7 +67,7 @@ val adServiceAcquireNativeMethods = findMethodListDirect {
             name = "acquireNativeAd"
             paramCount = 0
         }
-    }
+    }.filter { (it.accessFlags and NON_CONCRETE_MASK) == 0 }
 }
 
 val adFallbackCanShowMethods = findMethodListDirect {
@@ -78,7 +81,7 @@ val adFallbackCanShowMethods = findMethodListDirect {
             returnType = "boolean"
             paramTypes("java.lang.String")
         }
-    }
+    }.filter { (it.accessFlags and NON_CONCRETE_MASK) == 0 }
 }
 
 val adFallbackShowAdMethods = findMethodListDirect {
@@ -97,7 +100,7 @@ val adFallbackShowAdMethods = findMethodListDirect {
                 ),
             )
         }
-    }
+    }.filter { (it.accessFlags and NON_CONCRETE_MASK) == 0 }
 }
 
 private val AD_SDK_PACKAGES = listOf(
@@ -148,7 +151,6 @@ private val AD_CALLBACK_METHODS = setOf(
  * Vungle, Unity, BidMachine, Fyber, InMobi, Mintegral).
  */
 val adSdkStubVoidMethods = findMethodListDirect {
-    val concreteMask = DexAccessFlags.ABSTRACT or DexAccessFlags.NATIVE
     val results = mutableListOf<MethodData>()
 
     for (callbackName in AD_CALLBACK_METHODS) {
@@ -157,7 +159,7 @@ val adSdkStubVoidMethods = findMethodListDirect {
                 name = callbackName
                 returnType = "void"
             }
-        }.filter { (it.accessFlags and concreteMask) == 0 }
+        }.filter { (it.accessFlags and NON_CONCRETE_MASK) == 0 }
     }
 
     results += findMethod {
@@ -166,7 +168,7 @@ val adSdkStubVoidMethods = findMethodListDirect {
             returnType = "void"
             paramTypes(listOf("android.content.Context"))
         }
-    }.filter { (it.accessFlags and concreteMask) == 0 }
+    }.filter { (it.accessFlags and NON_CONCRETE_MASK) == 0 }
 
     for (loadName in AD_SDK_LOAD_METHODS) {
         results += findMethod {
@@ -175,7 +177,7 @@ val adSdkStubVoidMethods = findMethodListDirect {
                 returnType = "void"
             }
         }.filter { method ->
-            (method.accessFlags and concreteMask) == 0 &&
+            (method.accessFlags and NON_CONCRETE_MASK) == 0 &&
                 AD_SDK_PACKAGES.any { prefix -> method.className.startsWith(prefix) }
         }
     }

@@ -50,6 +50,8 @@ val MembershipUnlock = patch(
     listOf(
         MembershipCardStatusFingerprint,
         MembershipCenterStatusFingerprint,
+        PointsRewardListStatusFingerprint,
+        PointsTaskInfoStatusFingerprint,
         DramaPurchaseMembershipStatusFingerprint,
     ).forEach { fp ->
         runCatching { fp.hookMethod(returnTwo) }
@@ -128,6 +130,7 @@ val MembershipUnlock = patch(
     }
 
     listOf(
+        MembershipCardIsUnsubscribeFingerprint,
         RechargePopUpNeedPopUpFingerprint,
         ChapterGetLockUiFingerprint,
         ChapterNeedInterstitialAdFingerprint,

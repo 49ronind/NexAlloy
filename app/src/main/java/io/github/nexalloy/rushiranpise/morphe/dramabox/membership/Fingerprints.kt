@@ -2,6 +2,9 @@ package io.github.nexalloy.rushiranpise.morphe.dramabox.membership
 
 import io.github.nexalloy.morphe.Fingerprint
 import io.github.nexalloy.morphe.findMethodListDirect
+import org.luckypray.dexkit.DexAccessFlags
+
+private const val NON_CONCRETE_MASK = DexAccessFlags.ABSTRACT or DexAccessFlags.NATIVE
 
 // =============================================================================
 // Legacy v5.8.1 Fallback Fingerprints
@@ -42,7 +45,7 @@ val loginServiceIsVipMethods = findMethodListDirect {
             returnType = "boolean"
             paramCount = 0
         }
-    }
+    }.filter { (it.accessFlags and NON_CONCRETE_MASK) == 0 }
 }
 
 /**
@@ -60,9 +63,10 @@ val globalVipStateGetterMethods = findMethodListDirect {
             returnType = "boolean"
             paramCount = 0
         }
-    }.flatMap { isVipMethod ->
+    }.filter { (it.accessFlags and NON_CONCRETE_MASK) == 0 }.flatMap { isVipMethod ->
         isVipMethod.invokes.filter { invoked ->
-            invoked.returnTypeName == "boolean" &&
+            (invoked.accessFlags and NON_CONCRETE_MASK) == 0 &&
+                invoked.returnTypeName == "boolean" &&
                 invoked.paramCount == 0 &&
                 !invoked.className.startsWith("java.") &&
                 !invoked.className.startsWith("android.")
@@ -81,7 +85,7 @@ val bizServiceCheckVipExpiredMethods = findMethodListDirect {
             returnType = "void"
             paramTypes("int")
         }
-    }
+    }.filter { (it.accessFlags and NON_CONCRETE_MASK) == 0 }
 }
 
 // =============================================================================
@@ -130,6 +134,13 @@ object MembershipCardIsMemFingerprint : Fingerprint(
     parameters = emptyList(),
 )
 
+object MembershipCardIsUnsubscribeFingerprint : Fingerprint(
+    definingClass = "Lcom/lib/data/membership/MembershipCardInfo;",
+    name = "isUnsubscribe",
+    returnType = "Ljava/lang/Integer;",
+    parameters = emptyList(),
+)
+
 object MembershipCenterStatusFingerprint : Fingerprint(
     definingClass = "Lcom/lib/data/membership/MembershipCenterBean;",
     name = "getMembershipStatus",
@@ -141,6 +152,20 @@ object MembershipCenterIsMemFingerprint : Fingerprint(
     definingClass = "Lcom/lib/data/membership/MembershipCenterBean;",
     name = "isMem",
     returnType = "Z",
+    parameters = emptyList(),
+)
+
+object PointsRewardListStatusFingerprint : Fingerprint(
+    definingClass = "Lcom/lib/data/membership/PointsRewardList;",
+    name = "getMembershipStatus",
+    returnType = "Ljava/lang/Integer;",
+    parameters = emptyList(),
+)
+
+object PointsTaskInfoStatusFingerprint : Fingerprint(
+    definingClass = "Lcom/lib/data/membership/PointsTaskInfo;",
+    name = "getMembershipStatus",
+    returnType = "Ljava/lang/Integer;",
     parameters = emptyList(),
 )
 
