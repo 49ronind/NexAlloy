@@ -1,5 +1,6 @@
 package io.github.nexalloy.sysadmindoc.hushfeed.tiktok.playback
 
+import android.os.Build
 import io.github.nexalloy.callMethodOrNull
 import io.github.nexalloy.patch
 import org.json.JSONArray
@@ -133,11 +134,40 @@ private object SdrPlaybackHelper {
     }
 }
 
+private const val SURFACE_VIEW_GATE = "player_enable_surface_surfaceview"
+private const val SEARCH_SURFACE_VIEW_GATE = "search_player_surface_view"
+
 val PlaySdr = patch(
     name = "Play SDR instead of HDR",
-    description = "Filters HDR video gears and adaptive streams so TikTok plays SDR without boosting screen brightness (HushFeed).",
+    description = "Filters HDR video gears and forces TextureView on Android 13+ so unmarked Dolby Vision/HDR10+ streams tone map to SDR (HushFeed).",
     use = false,
 ) {
+    // On Android 13+, answer TikTok's two App AB surface-view gates for a TextureView so HWUI
+    // tone-maps unmarked HDR (Dolby Vision / HDR10+) into the window's SDR range (HushFeed df7934b).
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        runCatching {
+            ::appAbIntGetterMethods.dexMethodList.forEach { method ->
+                runCatching {
+                    method.hookMethod {
+                        after { param ->
+                            val key = param.args.getOrNull(2) as? String ?: return@after
+                            when (key) {
+                                SURFACE_VIEW_GATE -> {
+                                    if (param.result != 0) param.result = 0
+                                }
+                                SEARCH_SURFACE_VIEW_GATE -> {
+                                    val value = param.result as? Int ?: return@after
+                                    val answer = value and 1.inv()
+                                    if (answer != value) param.result = answer
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     runCatching {
         PlayerConfigForceHdrOffFingerprint.hookMethod {
             before { param ->

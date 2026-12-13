@@ -11,6 +11,7 @@ import io.github.nexalloy.sysadmindoc.hushfeed.tiktok.interaction.AllowScreenCap
 import io.github.nexalloy.sysadmindoc.hushfeed.tiktok.interaction.DisableLongPressQuickShare
 import io.github.nexalloy.sysadmindoc.hushfeed.tiktok.interaction.DisableLongPressRepost
 import io.github.nexalloy.sysadmindoc.hushfeed.tiktok.interaction.DisableScreenCaptureDetection
+import io.github.nexalloy.sysadmindoc.hushfeed.tiktok.interaction.KeepHoldOffActionButtons
 import io.github.nexalloy.sysadmindoc.hushfeed.tiktok.login.DisableForcedLogin
 import io.github.nexalloy.sysadmindoc.hushfeed.tiktok.misc.CopyCommentsWithoutUsername
 import io.github.nexalloy.sysadmindoc.hushfeed.tiktok.misc.OpenExternalLinks
@@ -43,6 +44,7 @@ val TikTokPatches: Array<Patch> = arrayOf(
     ShowSeekbar,
     DisableScreenCaptureDetection,
     DisableLongPressRepost,
+    KeepHoldOffActionButtons,
     SanitizeShareUrls,
     CopyCommentsWithoutUsername,
     OpenExternalLinks,

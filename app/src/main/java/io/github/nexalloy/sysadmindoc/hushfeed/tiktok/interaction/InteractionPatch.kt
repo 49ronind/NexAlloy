@@ -7,6 +7,7 @@ import android.view.WindowManager
 import de.robv.android.xposed.XC_MethodHook
 import de.robv.android.xposed.XposedBridge
 import io.github.nexalloy.patch
+import io.github.nexalloy.sysadmindoc.hushfeed.tiktok.playback.appAbBooleanGetterMethods
 
 val DisableScreenCaptureDetection = patch(
     name = "Disable screen capture detection",
@@ -62,6 +63,27 @@ val DisableLongPressQuickShare = patch(
         LongPressQuickShareGateCallerFingerprint.hookMethod {
             before { param ->
                 param.result = false
+            }
+        }
+    }
+}
+
+private const val HOLD_FIRST_GATE = "feed_speed_up_increase_priority"
+
+val KeepHoldOffActionButtons = patch(
+    name = "Keep long-press speed off action buttons",
+    description = "Prevents holding Like, Comment, or Share from simultaneously triggering 2x hold-speed playback on 48.2.1+ (HushFeed).",
+) {
+    runCatching {
+        ::appAbBooleanGetterMethods.dexMethodList.forEach { method ->
+            runCatching {
+                method.hookMethod {
+                    after { param ->
+                        if (param.result == true && param.args.getOrNull(1) == HOLD_FIRST_GATE) {
+                            param.result = false
+                        }
+                    }
+                }
             }
         }
     }
