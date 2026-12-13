@@ -18,8 +18,6 @@
         <package android:name="com.strava" />
         <package android:name="com.alltrails.alltrails" />
         <package android:name="com.twitter.android" />
-        <package android:name="com.soundcloud.android" />
-        <package android:name="com.adguard.android" />
         <package android:name="eu.darken.sdmse" />
         <package android:name="jp.co.shueisha.mangaplus" />
         <package android:name="com.zhiliaoapp.musically" />
