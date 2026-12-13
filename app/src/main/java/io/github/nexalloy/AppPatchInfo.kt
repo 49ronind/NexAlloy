@@ -20,10 +20,19 @@ import io.github.nexalloy.epxec.morphe.freereels.FreeReelsPatches
 import io.github.nexalloy.kveld9.morphe.capcut.CapCutPatches
 import io.github.nexalloy.heval99.morphe.truecaller.TruecallerPatches
 
+internal const val YOUTUBE_PACKAGE_NAME = "com.google.android.youtube"
+
+// Latest experimental Morphe targets and the latest supported Piko NewX target.
+private const val YOUTUBE_SUPPORTED_VERSION = "21.49.127-SECONDARY"
+private const val YOUTUBE_MUSIC_SUPPORTED_VERSION = "9.49.53"
+private const val REDDIT_SUPPORTED_VERSION = "2026.50.0"
+private const val X_SUPPORTED_VERSION = "12.50.0-prod.01"
+
 class AppPatchInfo(
     val appName: String,
     val packageName: String,
     val patches: Array<Patch>,
+    val supportedVersion: String? = null,
 )
 
 val appPatchConfigurations: List<AppPatchInfo> = listOf(
@@ -31,9 +40,9 @@ val appPatchConfigurations: List<AppPatchInfo> = listOf(
     AppPatchInfo("SD Maid SE", "eu.darken.sdmse", SdMaidSePatches),
     AppPatchInfo("MANGA Plus", "jp.co.shueisha.mangaplus", MangaPlusPatches),
     AppPatchInfo("TikTok", "com.zhiliaoapp.musically", TikTokPatches),
-    AppPatchInfo("YouTube", "com.google.android.youtube", YouTubePatches),
-    AppPatchInfo("YT Music", "com.google.android.apps.youtube.music", YTMusicPatches),
-    AppPatchInfo("Reddit", "com.reddit.frontpage", RedditPatches),
+    AppPatchInfo("YouTube", YOUTUBE_PACKAGE_NAME, YouTubePatches, YOUTUBE_SUPPORTED_VERSION),
+    AppPatchInfo("YT Music", "com.google.android.apps.youtube.music", YTMusicPatches, YOUTUBE_MUSIC_SUPPORTED_VERSION),
+    AppPatchInfo("Reddit", "com.reddit.frontpage", RedditPatches, REDDIT_SUPPORTED_VERSION),
     AppPatchInfo("Google Photos", "com.google.android.apps.photos", GooglePhotosPatches),
     AppPatchInfo("Photomath", "com.microblink.photomath", PhotomathPatches),
     AppPatchInfo("Instagram", "com.instagram.android", MetaPatches),
@@ -41,11 +50,12 @@ val appPatchConfigurations: List<AppPatchInfo> = listOf(
     AppPatchInfo("Strava", "com.strava", StravaPatches),
     AppPatchInfo("AllTrails", "com.alltrails.alltrails", AllTrailsPatches),
     AppPatchInfo("SoundCloud", SOUNDCLOUD_PACKAGE_NAME, SoundCloudPatches),
-    AppPatchInfo("X (12.48.1-prod.01)", "com.twitter.android", NewXPatches),
+    AppPatchInfo("X", "com.twitter.android", NewXPatches, X_SUPPORTED_VERSION),
     AppPatchInfo("Halo Reels Pro", "com.halo.reels.movie.fast.pro", HaloReelsProPatches),
     AppPatchInfo("FreeReels", "com.freereels.app", FreeReelsPatches),
     AppPatchInfo("CapCut", "com.lemon.lvoverseas", CapCutPatches),
     AppPatchInfo("Truecaller", "com.truecaller", TruecallerPatches),
 )
 
-val patchesByPackage: Map<String, Array<Patch>> = appPatchConfigurations.associate { it.packageName to it.patches }
+internal val appPatchesByPackage: Map<String, AppPatchInfo> =
+    appPatchConfigurations.associateBy { it.packageName }
