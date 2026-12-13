@@ -17,25 +17,29 @@ val MembershipUnlock = patch(
     val returnOne = XC_MethodReplacement.returnConstant(1)
     val returnTwo = XC_MethodReplacement.returnConstant(2)
     val returnThree = XC_MethodReplacement.returnConstant(3)
+    val returnEmptyString = XC_MethodReplacement.returnConstant("")
     val returnMaxPoints = XC_MethodReplacement.returnConstant(MAX_POINTS)
     val returnMaxBalance = XC_MethodReplacement.returnConstant(MAX_BALANCE)
     val returnMaxExpire = XC_MethodReplacement.returnConstant(MAX_EXPIRE_TIMESTAMP)
 
-    // --- v7.x Service Interfaces & Global DataStore VIP Getter ---
-    runCatching {
-        ::loginServiceIsVipMethods.dexMethodList.forEach { method ->
-            runCatching { method.hookMethod(returnTrue) }
-        }
-    }
-    runCatching {
-        ::globalVipStateGetterMethods.dexMethodList.forEach { method ->
-            runCatching { method.hookMethod(returnTrue) }
-        }
-    }
+    // --- v7.x Service Interfaces ---
     runCatching {
         ::bizServiceCheckVipExpiredMethods.dexMethodList.forEach { method ->
             runCatching { method.hookMethod(XC_MethodReplacement.DO_NOTHING) }
         }
+    }
+
+    // --- v7.x UnlockData & Promo Space (Next-Chapter Unlock + Preview Loop Fix) ---
+    listOf(
+        UnlockDataStatusFingerprint, // UnlockStatus.Free = 1
+        UnlockDataVipQualityTypeFingerprint,
+        AlbumDataVipQualityTypeFingerprint,
+    ).forEach { fp ->
+        runCatching { fp.hookMethod(returnOne) }
+    }
+
+    runCatching {
+        MemberAdSpaceTextWithDiscountFingerprint.hookMethod(returnEmptyString)
     }
 
     // --- v7.x MembershipCardInfo & MembershipCenterBean ---
@@ -130,6 +134,10 @@ val MembershipUnlock = patch(
     }
 
     listOf(
+        UnlockDataPreviewSwitchFingerprint,
+        ChapterPreviewSwitchFingerprint,
+        MemberAdSpaceHasDiscountFingerprint,
+        MemberAdSpaceShowSpaceFingerprint,
         MembershipCardIsUnsubscribeFingerprint,
         RechargePopUpNeedPopUpFingerprint,
         ChapterGetLockUiFingerprint,
