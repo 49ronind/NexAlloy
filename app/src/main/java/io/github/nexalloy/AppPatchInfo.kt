@@ -40,6 +40,7 @@ val appPatchConfigurations: List<AppPatchInfo> = listOf(
     AppPatchInfo("SD Maid SE", "eu.darken.sdmse", SdMaidSePatches),
     AppPatchInfo("MANGA Plus", "jp.co.shueisha.mangaplus", MangaPlusPatches),
     AppPatchInfo("TikTok", "com.zhiliaoapp.musically", TikTokPatches),
+    AppPatchInfo("TikTok (Asia)", "com.ss.android.ugc.trill", TikTokPatches),
     AppPatchInfo("YouTube", YOUTUBE_PACKAGE_NAME, YouTubePatches, YOUTUBE_SUPPORTED_VERSION),
     AppPatchInfo("YT Music", "com.google.android.apps.youtube.music", YTMusicPatches, YOUTUBE_MUSIC_SUPPORTED_VERSION),
     AppPatchInfo("Reddit", "com.reddit.frontpage", RedditPatches, REDDIT_SUPPORTED_VERSION),

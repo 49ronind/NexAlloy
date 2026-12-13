@@ -23,6 +23,7 @@
         <package android:name="eu.darken.sdmse" />
         <package android:name="jp.co.shueisha.mangaplus" />
         <package android:name="com.zhiliaoapp.musically" />
+        <package android:name="com.ss.android.ugc.trill" />
         <package android:name="com.halo.reels.movie.fast.pro" />
         <package android:name="com.freereels.app" />
         <package android:name="com.lemon.lvoverseas" />
