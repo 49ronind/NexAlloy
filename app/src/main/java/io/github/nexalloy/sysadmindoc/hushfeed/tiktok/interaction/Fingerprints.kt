@@ -2,7 +2,9 @@ package io.github.nexalloy.sysadmindoc.hushfeed.tiktok.interaction
 
 import io.github.nexalloy.morphe.Fingerprint
 import io.github.nexalloy.morphe.Opcode
+import io.github.nexalloy.morphe.findMethodListDirect
 import io.github.nexalloy.morphe.opcodes
+import org.luckypray.dexkit.DexAccessFlags
 import org.luckypray.dexkit.query.enums.StringMatchType
 
 object AntiRecordingAddedFingerprint : Fingerprint(
@@ -51,3 +53,51 @@ object CircleSearchBlockFingerprint : Fingerprint(
     parameters = emptyList(),
     strings = listOf("circle_search_block"),
 )
+
+private const val VIDEO_DIGG_ASSEM_CLASS = "com.ss.android.ugc.aweme.feed.assem.digg.VideoDiggAssem"
+
+val videoDiggHitTestMethods = findMethodListDirect {
+    findMethod {
+        matcher {
+            declaredClass(VIDEO_DIGG_ASSEM_CLASS)
+            returnType = "boolean"
+            paramTypes(listOf("float", "float"))
+        }
+    }.filter {
+        (it.accessFlags and (DexAccessFlags.ABSTRACT or DexAccessFlags.NATIVE)) == 0
+    }
+}
+
+val videoDiggHoldGateMethods = findMethodListDirect {
+    val hitTests = findMethod {
+        matcher {
+            declaredClass(VIDEO_DIGG_ASSEM_CLASS)
+            returnType = "boolean"
+            paramTypes(listOf("float", "float"))
+        }
+    }.filter {
+        (it.accessFlags and (DexAccessFlags.ABSTRACT or DexAccessFlags.NATIVE)) == 0
+    }
+    val invokedDescriptors = hitTests
+        .flatMap { it.invokes }
+        .filter {
+            it.className == VIDEO_DIGG_ASSEM_CLASS &&
+                it.returnTypeName == "boolean" &&
+                it.paramCount == 0
+        }
+        .map { it.descriptor }
+        .toSet()
+
+    if (invokedDescriptors.isEmpty()) {
+        emptyList()
+    } else {
+        findMethod {
+            matcher {
+                declaredClass(VIDEO_DIGG_ASSEM_CLASS)
+                accessFlags(DexAccessFlags.STATIC)
+                returnType = "boolean"
+                paramCount = 0
+            }
+        }.filter { it.descriptor in invokedDescriptors }
+    }
+}

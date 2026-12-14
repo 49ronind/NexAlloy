@@ -87,6 +87,42 @@ val KeepHoldOffActionButtons = patch(
             }
         }
     }
+
+    // HushFeed #675: On accounts without held-Like repost enabled, VideoDiggAssem's (FF)Z hit-test
+    // starts by checking its own static ()Z gate and returns false before inspecting touch bounds.
+    // Scope-force that static gate to true only while inside (FF)Z so Like still claims presses on
+    // the heart without affecting the separate long-press handler.
+    val likeHitTestDepth = ThreadLocal<Int>()
+    runCatching {
+        val hitTests = ::videoDiggHitTestMethods.dexMethodList
+        val holdGates = ::videoDiggHoldGateMethods.dexMethodList
+        if (hitTests.isNotEmpty() && holdGates.isNotEmpty()) {
+            hitTests.forEach { method ->
+                runCatching {
+                    method.hookMethod {
+                        before {
+                            likeHitTestDepth.set((likeHitTestDepth.get() ?: 0) + 1)
+                        }
+                        after {
+                            val next = (likeHitTestDepth.get() ?: 1) - 1
+                            if (next <= 0) likeHitTestDepth.remove() else likeHitTestDepth.set(next)
+                        }
+                    }
+                }
+            }
+            holdGates.forEach { method ->
+                runCatching {
+                    method.hookMethod {
+                        before { param ->
+                            if ((likeHitTestDepth.get() ?: 0) > 0) {
+                                param.result = true
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 val AllowScreenCapture = patch(

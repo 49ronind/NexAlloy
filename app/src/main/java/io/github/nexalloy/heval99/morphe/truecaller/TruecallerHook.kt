@@ -11,6 +11,7 @@ val TruecallerPatches: Array<Patch> = arrayOf(
     PrivacyDefaults,
     DisableAutoLaunch,
     HidePromotions,
+    DisableNags,
     HideSurveys,
     HideScamFeed,
     DisableUpdatePrompts,

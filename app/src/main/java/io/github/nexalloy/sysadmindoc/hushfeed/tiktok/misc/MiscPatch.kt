@@ -14,9 +14,10 @@ import io.github.nexalloy.patch
 
 val SimSpoof = patch(
     name = "SIM region spoof",
-    description = "Spoofs SIM country and operator to US (T-Mobile), reports SIM ready to TikTok's region request on no-SIM devices, and suppresses SIM-change telemetry (HushFeed).",
+    description = "Spoofs SIM country and operator to US (T-Mobile), reports SIM ready to TikTok's region request on no-SIM devices, lets TikTok's security SDK read the phone's real network operator, and suppresses SIM-change telemetry (HushFeed).",
 ) {
     val regionRequestDepth = ThreadLocal<Int>()
+    val securityCollectorDepth = ThreadLocal<Int>()
 
     runCatching {
         val tm = TelephonyManager::class.java
@@ -30,6 +31,14 @@ val SimSpoof = patch(
                 param.result = "310260"
             }
         }
+        val netOpHook = object : XC_MethodHook() {
+            override fun beforeHookedMethod(param: MethodHookParam) {
+                // Let TikTok's security SDK collector read the phone's own network operator so
+                // signed device reports match CAPTCHA puzzle requests (HushFeed #612).
+                if ((securityCollectorDepth.get() ?: 0) > 0) return
+                param.result = "310260"
+            }
+        }
         val nameHook = object : XC_MethodHook() {
             override fun beforeHookedMethod(param: MethodHookParam) {
                 param.result = "T-Mobile"
@@ -39,7 +48,7 @@ val SimSpoof = patch(
         XposedBridge.hookAllMethods(tm, "getSimCountryIso", isoHook)
         XposedBridge.hookAllMethods(tm, "getNetworkCountryIso", isoHook)
         XposedBridge.hookAllMethods(tm, "getSimOperator", opHook)
-        XposedBridge.hookAllMethods(tm, "getNetworkOperator", opHook)
+        XposedBridge.hookAllMethods(tm, "getNetworkOperator", netOpHook)
         XposedBridge.hookAllMethods(tm, "getSimOperatorName", nameHook)
         XposedBridge.hookAllMethods(tm, "getNetworkOperatorName", nameHook)
 
@@ -66,6 +75,22 @@ val SimSpoof = patch(
             after {
                 val next = (regionRequestDepth.get() ?: 1) - 1
                 if (next <= 0) regionRequestDepth.remove() else regionRequestDepth.set(next)
+            }
+        }
+    }
+
+    runCatching {
+        ::securityOperatorCollectorMethods.dexMethodList.forEach { method ->
+            runCatching {
+                method.hookMethod {
+                    before {
+                        securityCollectorDepth.set((securityCollectorDepth.get() ?: 0) + 1)
+                    }
+                    after {
+                        val next = (securityCollectorDepth.get() ?: 1) - 1
+                        if (next <= 0) securityCollectorDepth.remove() else securityCollectorDepth.set(next)
+                    }
+                }
             }
         }
     }

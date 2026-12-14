@@ -4,7 +4,9 @@ import io.github.nexalloy.morphe.AccessFlags
 import io.github.nexalloy.morphe.Fingerprint
 import io.github.nexalloy.morphe.StrictQuery
 import io.github.nexalloy.morphe.findMethodDirect
+import io.github.nexalloy.morphe.findMethodListDirect
 import io.github.nexalloy.morphe.methodCall
+import org.luckypray.dexkit.query.enums.StringMatchType
 
 object ShareUrlTrackerFingerprint : Fingerprint(
     isStatic = true,
@@ -69,5 +71,33 @@ val regionRequestBuilderMethod = findMethodDirect {
         val invokedClasses = method.invokes.map { it.className }.toSet()
         "com.bytedance.i18n.region.network.model.RequestModel" in invokedClasses &&
             "com.bytedance.i18n.region.network.model.SimInfoModel" in invokedClasses
+    }
+}
+
+val securityOperatorCollectorMethods = findMethodListDirect {
+    findMethod {
+        matcher {
+            declaredClass {
+                className("cs.bd.", StringMatchType.StartsWith)
+            }
+            returnType = "java.lang.Object"
+            paramTypes(listOf("long", "java.lang.String", "java.lang.Object"))
+            addUsingString("phone", StringMatchType.Equals)
+            addUsingString("/", StringMatchType.Equals)
+        }
+    }.filter { method ->
+        method.invokes.any { invoked ->
+            if (invoked.returnTypeName != "java.lang.String") {
+                false
+            } else if (invoked.className == "android.telephony.TelephonyManager") {
+                invoked.name == "getNetworkOperator"
+            } else {
+                invoked.paramTypeNames.firstOrNull() == "android.telephony.TelephonyManager" &&
+                    runCatching { invoked.invokes }.getOrDefault(emptyList()).any { inner ->
+                        inner.className == "android.telephony.TelephonyManager" &&
+                            inner.name == "getNetworkOperator"
+                    }
+            }
+        }
     }
 }

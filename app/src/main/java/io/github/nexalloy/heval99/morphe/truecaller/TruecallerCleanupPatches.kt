@@ -35,6 +35,23 @@ val HidePromotions = patch(
     }
 }
 
+val DisableNags = patch(
+    name = "Disable Nags",
+    description = "Hides default dialer, permission, survey, invalid-profile, and call-log tabs migration tooltip reminders.",
+) {
+    TruecallerRuntimeState.featureToggleOverrides["featureDefaultDialerInterstitial"] = false
+    TruecallerRuntimeState.featureToggleOverrides["featureDefaultDialerPermanentSpace"] = false
+    TruecallerRuntimeState.featureToggleOverrides["featureNotificationsPermissionBanner"] = false
+    TruecallerRuntimeState.featureToggleOverrides["featureDOOABanner"] = false
+    TruecallerRuntimeState.featureToggleOverrides["featureDisableBatteryOptimizationBanner"] = false
+    TruecallerRuntimeState.featureToggleOverrides["featurePeriodicallyCheckPermissions"] = false
+    TruecallerRuntimeState.featureToggleOverrides["featureRatingsAndReviewsSurveys"] = false
+    TruecallerRuntimeState.featureToggleOverrides["featureBlockSurveyFlow"] = false
+    TruecallerRuntimeState.featureToggleOverrides["featureFeedbackSurvey"] = false
+    TruecallerRuntimeState.featureToggleOverrides["featureInvalidProfileNotification"] = false
+    TruecallerRuntimeState.featureToggleOverrides["featureCtTabsMigrationTooltip"] = false
+}
+
 val HideSurveys = patch(
     name = "Hide Surveys",
     description = "Disables Truecaller feedback survey eligibility checks across details, block, and after-call screens.",
