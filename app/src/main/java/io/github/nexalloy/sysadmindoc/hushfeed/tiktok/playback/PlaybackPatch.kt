@@ -2,9 +2,7 @@ package io.github.nexalloy.sysadmindoc.hushfeed.tiktok.playback
 
 import android.os.Build
 import io.github.nexalloy.callMethodOrNull
-import io.github.nexalloy.invokeOriginalMethod
 import io.github.nexalloy.patch
-import java.util.concurrent.TimeUnit
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -212,70 +210,6 @@ val PlaySdr = patch(
                 before { param ->
                     val json = param.args.getOrNull(0) as? String ?: return@before
                     param.args[0] = SdrPlaybackHelper.filterModelJson(json)
-                }
-            }
-        }
-    }
-}
-
-val KeepOfflineVideos = patch(
-    name = "Keep offline videos",
-    description = "Prevents offline video expiry/auto-cleanup and replays saved offline videos in For You when exhausted (HushFeed).",
-    use = false,
-) {
-    val keptLifetimeMs = TimeUnit.DAYS.toMillis(3650)
-
-    runCatching {
-        OfflineVideoLifetimeFingerprint.hookMethod {
-            before { param ->
-                param.result = keptLifetimeMs
-            }
-        }
-    }
-
-    listOf(
-        AutoAdjustBootFingerprint,
-        AutoAdjustRollbackFingerprint,
-    ).forEach { fp ->
-        runCatching {
-            fp.hookMethod {
-                before { param ->
-                    param.result = null
-                }
-            }
-        }
-    }
-
-    runCatching {
-        DefaultEnableStateFingerprint.hookMethod {
-            before { param ->
-                param.result = false
-            }
-        }
-    }
-
-    runCatching {
-        OfflineSelfKeepCountFingerprint.hookMethod {
-            before { param ->
-                param.result = Integer.valueOf(0)
-            }
-        }
-    }
-
-    val replaying = ThreadLocal<Boolean>()
-    runCatching {
-        val resetMethod = ::offlineResetWatchedMethod.method.apply { isAccessible = true }
-        ::offlineUnwatchedQueryMethod.hookMethod {
-            after { param ->
-                if (replaying.get() == true) return@after
-                val list = param.result as? List<*> ?: return@after
-                if (list.isNotEmpty()) return@after
-                replaying.set(true)
-                try {
-                    resetMethod.invoke(param.thisObject)
-                    param.result = param.invokeOriginalMethod()
-                } finally {
-                    replaying.remove()
                 }
             }
         }

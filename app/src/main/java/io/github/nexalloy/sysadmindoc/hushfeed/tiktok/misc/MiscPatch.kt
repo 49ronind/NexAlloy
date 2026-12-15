@@ -11,7 +11,6 @@ import de.robv.android.xposed.XposedHelpers
 import io.github.nexalloy.callMethodOrNull
 import io.github.nexalloy.getObjectFieldOrNull
 import io.github.nexalloy.patch
-import io.github.nexalloy.sysadmindoc.hushfeed.tiktok.playback.appAbIntGetterMethods
 
 val SimSpoof = patch(
     name = "SIM region spoof",
@@ -138,32 +137,6 @@ val CopyCommentsWithoutUsername = patch(
             before { param ->
                 if (param.args.getOrNull(0) is String) {
                     param.args[0] = ""
-                }
-            }
-        }
-    }
-}
-
-private val COMMENT_REPOST_AB_KEYS = setOf(
-    "tt_comment_repost",
-    "tt_comment_repost_interaction",
-)
-
-val RepostFromCommentMenu = patch(
-    name = "Repost from a comment's menu",
-    description = "Restores the Repost option in the comment long-press menu via App AB gates (HushFeed).",
-    use = false,
-) {
-    runCatching {
-        ::appAbIntGetterMethods.dexMethodList.forEach { method ->
-            runCatching {
-                method.hookMethod {
-                    before { param ->
-                        val key = param.args.getOrNull(2) as? String ?: return@before
-                        if (key in COMMENT_REPOST_AB_KEYS) {
-                            param.result = 1
-                        }
-                    }
                 }
             }
         }

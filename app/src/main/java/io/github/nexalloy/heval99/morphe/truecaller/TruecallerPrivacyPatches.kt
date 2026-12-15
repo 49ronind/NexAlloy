@@ -9,7 +9,6 @@ import de.robv.android.xposed.XC_MethodHook
 import de.robv.android.xposed.XC_MethodReplacement
 import de.robv.android.xposed.XposedHelpers
 import io.github.nexalloy.patch
-import java.lang.reflect.Modifier
 
 private const val PHONEBOOK_MOBILE_SELECTION =
     "data_type = ? AND data_phonebook_id NOT NULL AND data8 = ?"
@@ -100,7 +99,7 @@ val DisableWhoViewedMe = patch(
 
 val DisableTelemetry = patch(
     name = "Disable Telemetry",
-    description = "Disables first-party analytics, AppStartTracker, CleverTap, AppsFlyer, Crashlytics, Firebase Sessions, and reporting toggles.",
+    description = "Disables AppStartTracker, CleverTap, AppsFlyer, Crashlytics, Firebase Sessions, and first-party reporting toggles.",
 ) {
     // 1. AppStartTracker
     runCatching {
@@ -143,33 +142,6 @@ val DisableTelemetry = patch(
     TruecallerRuntimeState.featureToggleOverrides["featureUploadTelecomOperatorNames"] = false
     TruecallerRuntimeState.featureToggleOverrides["featureAppProcessHeartbeatReporter"] = false
     TruecallerRuntimeState.featureToggleOverrides["featureCleverTapNotificationsTracking"] = false
-    TruecallerRuntimeState.featureToggleOverrides["featureTrackWearables_50625"] = false
-    TruecallerRuntimeState.featureToggleOverrides["trackOtherVerificationApps_62593"] = false
-    TruecallerRuntimeState.featureToggleOverrides["featureViewImpressionPixels"] = false
-    TruecallerRuntimeState.featureToggleOverrides["featureFireClickCoordinateEventPixel"] = false
-    TruecallerRuntimeState.featureToggleOverrides["featureDiagnosticContactDataCollection"] = false
-    TruecallerRuntimeState.featureToggleOverrides["featureBackgroundWorkMetrics"] = false
-    TruecallerRuntimeState.featureToggleOverrides["featureLogSharedPrefsStats"] = false
-
-    // 8. First-party AnalyticsTracker (track, dispatch, and suspend track -> target kotlin.Unit)
-    runCatching {
-        val unitClass = classLoader.loadClass("kotlin.Unit")
-        val targetUnit = unitClass.declaredFields.firstOrNull {
-            Modifier.isStatic(it.modifiers) && it.type == unitClass
-        }?.apply { isAccessible = true }?.get(null)
-
-        ::analyticsTrackerMethods.dexMethodList.forEach { method ->
-            runCatching {
-                val reflected = method.toMethod()
-                when {
-                    reflected.returnType == Void.TYPE ->
-                        method.hookMethod(XC_MethodReplacement.DO_NOTHING)
-                    reflected.parameterTypes.size == 2 && targetUnit != null ->
-                        method.hookMethod(XC_MethodReplacement.returnConstant(targetUnit))
-                }
-            }
-        }
-    }
 }
 
 val PrivacyDefaults = patch(

@@ -4,8 +4,6 @@ import io.github.nexalloy.Patch
 import io.github.nexalloy.sysadmindoc.hushfeed.tiktok.download.WatermarkFreeDownloads
 import io.github.nexalloy.sysadmindoc.hushfeed.tiktok.feed.FeedAdFilter
 import io.github.nexalloy.sysadmindoc.hushfeed.tiktok.feed.HideLiveVideos
-import io.github.nexalloy.sysadmindoc.hushfeed.tiktok.feed.HideMinisProfileCard
-import io.github.nexalloy.sysadmindoc.hushfeed.tiktok.feed.HidePromoteOffers
 import io.github.nexalloy.sysadmindoc.hushfeed.tiktok.feed.HideShopVideos
 import io.github.nexalloy.sysadmindoc.hushfeed.tiktok.feed.HideStories
 import io.github.nexalloy.sysadmindoc.hushfeed.tiktok.feed.HideTakoAi
@@ -14,14 +12,11 @@ import io.github.nexalloy.sysadmindoc.hushfeed.tiktok.interaction.DisableLongPre
 import io.github.nexalloy.sysadmindoc.hushfeed.tiktok.interaction.DisableLongPressRepost
 import io.github.nexalloy.sysadmindoc.hushfeed.tiktok.interaction.DisableScreenCaptureDetection
 import io.github.nexalloy.sysadmindoc.hushfeed.tiktok.interaction.KeepHoldOffActionButtons
-import io.github.nexalloy.sysadmindoc.hushfeed.tiktok.interaction.StopSearchAutoplay
 import io.github.nexalloy.sysadmindoc.hushfeed.tiktok.login.DisableForcedLogin
 import io.github.nexalloy.sysadmindoc.hushfeed.tiktok.misc.CopyCommentsWithoutUsername
 import io.github.nexalloy.sysadmindoc.hushfeed.tiktok.misc.OpenExternalLinks
-import io.github.nexalloy.sysadmindoc.hushfeed.tiktok.misc.RepostFromCommentMenu
 import io.github.nexalloy.sysadmindoc.hushfeed.tiktok.misc.SanitizeShareUrls
 import io.github.nexalloy.sysadmindoc.hushfeed.tiktok.misc.SimSpoof
-import io.github.nexalloy.sysadmindoc.hushfeed.tiktok.playback.KeepOfflineVideos
 import io.github.nexalloy.sysadmindoc.hushfeed.tiktok.playback.PlayOriginalAudio
 import io.github.nexalloy.sysadmindoc.hushfeed.tiktok.playback.PlaySdr
 import io.github.nexalloy.sysadmindoc.hushfeed.tiktok.playback.ShowSeekbar
@@ -59,13 +54,9 @@ val TikTokPatches: Array<Patch> = arrayOf(
     HideShopVideos,
     HideStories,
     HideTakoAi,
-    HidePromoteOffers,
-    HideMinisProfileCard,
     StopVideoLooping,
-    KeepOfflineVideos,
     PlayOriginalAudio,
     PlaySdr,
-    StopSearchAutoplay,
     DisableLongPressQuickShare,
     AllowScreenCapture,
     DisableTelemetry,
@@ -83,5 +74,4 @@ val TikTokPatches: Array<Patch> = arrayOf(
     StopSearchHistory,
     BrowserPrivacyGuard,
     KeepUnsentMessages,
-    RepostFromCommentMenu,
 )
