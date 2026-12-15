@@ -6,6 +6,7 @@ import android.view.Window
 import android.view.WindowManager
 import de.robv.android.xposed.XC_MethodHook
 import de.robv.android.xposed.XposedBridge
+import io.github.nexalloy.callMethodOrNull
 import io.github.nexalloy.patch
 import io.github.nexalloy.sysadmindoc.hushfeed.tiktok.playback.appAbBooleanGetterMethods
 
@@ -174,6 +175,36 @@ val AllowScreenCapture = patch(
             after { param ->
                 if (param.result is Boolean) {
                     param.result = false
+                }
+            }
+        }
+    }
+}
+
+val StopSearchAutoplay = patch(
+    name = "Stop search autoplay",
+    description = "Prevents videos in search results from auto-playing until opened (HushFeed).",
+    use = false,
+) {
+    runCatching {
+        SearchAutoplayCheckFingerprint.hookMethod {
+            before { param ->
+                param.result = null
+            }
+        }
+    }
+
+    runCatching {
+        val playRequestClass = ::searchPlayRequestClass.clazz
+        val playerField = ::searchPlayerField.field.apply { isAccessible = true }
+        ::searchPlayerControllerMethod.hookMethod {
+            before { param ->
+                val request = param.args.getOrNull(0) ?: return@before
+                if (playRequestClass.isInstance(request)) {
+                    runCatching {
+                        playerField.get(param.thisObject)?.callMethodOrNull("pause")
+                    }
+                    param.result = null
                 }
             }
         }

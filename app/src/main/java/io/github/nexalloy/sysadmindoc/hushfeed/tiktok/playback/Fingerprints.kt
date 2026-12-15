@@ -7,7 +7,11 @@ import io.github.nexalloy.morphe.StrictQuery
 import io.github.nexalloy.morphe.fieldAccess
 import io.github.nexalloy.morphe.findMethodDirect
 import io.github.nexalloy.morphe.findMethodListDirect
+import io.github.nexalloy.morphe.opcodeEnum
 import org.luckypray.dexkit.DexAccessFlags
+import org.luckypray.dexkit.DexKitBridge
+import org.luckypray.dexkit.query.enums.StringMatchType
+import org.luckypray.dexkit.result.MethodData
 
 object VideoEngineSetLoopingFingerprint : Fingerprint(
     definingClass = "Lcom/ss/ttvideoengine/TTVideoEngine;",
@@ -164,4 +168,87 @@ val appAbIntGetterMethods = findMethodListDirect {
 
 val appAbBooleanGetterMethods = findMethodListDirect {
     findAppAbGettersByShape(APP_AB_BOOLEAN_SHAPE)
+}
+
+// --- Keep Offline Videos & For You Replay (HushFeed #123, #627) ---
+
+object OfflineVideoLifetimeFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC),
+    returnType = "J",
+    parameters = emptyList(),
+    strings = listOf(
+        "resolveExpiredIntervalMs: low-storage tier override=",
+        "key_last_enter_offline_detail_timestamp",
+    ),
+)
+
+object AutoAdjustBootFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC),
+    returnType = "V",
+    parameters = emptyList(),
+    strings = listOf("tryEvaluateOnBoot: DOWNGRADE triggered, target="),
+)
+
+object AutoAdjustRollbackFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC),
+    returnType = "V",
+    parameters = emptyList(),
+    strings = listOf("rollbackToLegacyTier: "),
+)
+
+object DefaultEnableStateFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC),
+    returnType = "Z",
+    parameters = emptyList(),
+    strings = listOf("initiateDefaultEnableState: exp disabled, need cleanup"),
+)
+
+object OfflineSelfKeepCountFingerprint : Fingerprint(
+    name = "invoke",
+    returnType = "Ljava/lang/Object;",
+    parameters = emptyList(),
+    strings = listOf("offline_cache_self_keep_count"),
+)
+
+private fun DexKitBridge.findOfflineDaoImplMethods(): Pair<MethodData, MethodData> {
+    val statementClass = findMethod {
+        matcher {
+            name = "createQuery"
+            returnType = "java.lang.String"
+            paramCount = 0
+            addUsingString("SET score = 0 , has_watched = 0", StringMatchType.Contains)
+        }
+    }.single().declaredClassName
+
+    val queryCandidates = findMethod {
+        matcher {
+            returnType = "java.util.List"
+            paramTypes(listOf("int", "long", "long", "java.lang.String"))
+        }
+    }.filter { (it.accessFlags and APP_AB_NON_CONCRETE_MASK) == 0 }
+
+    val matches = queryCandidates.mapNotNull { queryMethod ->
+        val resetMethod = findMethod {
+            matcher {
+                declaredClass(queryMethod.declaredClassName)
+                returnType = "void"
+                paramCount = 0
+            }
+        }.singleOrNull { method ->
+            (method.accessFlags and APP_AB_NON_CONCRETE_MASK) == 0 &&
+                method.instructions.any { ins ->
+                    ins.opcodeEnum == Opcode.IGET_OBJECT && ins.fieldRef?.className == statementClass
+                }
+        }
+        resetMethod?.let { it to queryMethod }
+    }
+    return matches.single()
+}
+
+val offlineResetWatchedMethod = findMethodDirect {
+    findOfflineDaoImplMethods().first
+}
+
+val offlineUnwatchedQueryMethod = findMethodDirect {
+    findOfflineDaoImplMethods().second
 }

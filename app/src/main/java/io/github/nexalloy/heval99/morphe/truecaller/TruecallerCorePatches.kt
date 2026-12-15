@@ -14,6 +14,7 @@ internal object TruecallerRuntimeState {
     val featureToggleOverrides = ConcurrentHashMap<String, Boolean>()
     val forcedBooleanPrefs = ConcurrentHashMap<String, Boolean>()
     val defaultBooleanPrefs = ConcurrentHashMap<String, Boolean>()
+    @Volatile var hideAfterCallMissedContacts: Boolean = false
 }
 
 private val SERVER_BACKED_FEATURES = setOf("CALL_ASSISTANT", "FAMILY_SHARING")

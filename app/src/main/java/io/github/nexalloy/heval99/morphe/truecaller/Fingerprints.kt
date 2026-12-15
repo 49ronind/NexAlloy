@@ -1,9 +1,16 @@
 package io.github.nexalloy.heval99.morphe.truecaller
 
+import io.github.nexalloy.morphe.Opcode
+import io.github.nexalloy.morphe.findFieldDirect
 import io.github.nexalloy.morphe.findMethodDirect
 import io.github.nexalloy.morphe.findMethodListDirect
+import io.github.nexalloy.morphe.opcodeEnum
+import io.github.nexalloy.morphe.writeRegister
 import org.luckypray.dexkit.DexAccessFlags
+import org.luckypray.dexkit.DexKitBridge
 import org.luckypray.dexkit.query.enums.StringMatchType
+import org.luckypray.dexkit.result.FieldData
+import org.luckypray.dexkit.result.InstructionData
 import org.luckypray.dexkit.result.MethodData
 
 internal const val PREMIUM_TIER_CLASS = "com.truecaller.premium.data.tier.PremiumTierType"
@@ -34,6 +41,13 @@ internal const val CONTACT_SURVEY_ENTITY_CLASS =
 internal const val SURVEY_CONFIG_CLASS = "com.truecaller.surveys.data.domain.SurveyConfig"
 internal const val UPDATE_TRIGGER_CLASS = "com.truecaller.inappupdate.UpdateTrigger"
 internal const val FORCED_UPDATE_TYPE_CLASS = "com.truecaller.forcedupdate.UpdateType"
+internal const val FULLSCREEN_ACS_CONFIG_CLASS = "com.truecaller.incallui.utils.FullscreenAcsConfig"
+internal const val FACS_BEHAVIOR_CLASS = "com.truecaller.acs.util.FacsBehavior"
+internal const val HISTORY_EVENT_CLASS = "com.truecaller.data.entity.HistoryEvent"
+internal const val CONTACT_CLASS = "com.truecaller.data.entity.Contact"
+internal const val FILTER_MATCH_CLASS = "com.truecaller.blocking.api.model.FilterMatch"
+internal const val AFTER_CALL_SCREEN_CLASS = "com.truecaller.acs.AfterCallScreen"
+internal const val AFTER_CALL_HISTORY_EVENT_CLASS = "com.truecaller.acs.data.AfterCallHistoryEvent"
 
 private val PRIMITIVE_TYPES = setOf(
     "boolean", "byte", "char", "short", "int", "long", "float", "double", "void"
@@ -403,6 +417,58 @@ val sessionsEnabledOverrideMethod = findMethodDirect {
     }.single()
 }
 
+val analyticsTrackerMethods = findMethodListDirect {
+    val trackerClass = findMethod {
+        matcher {
+            name = "<init>"
+            returnType = "void"
+            addUsingString("Analytics", StringMatchType.Equals)
+            declaredClass {
+                addMethod {
+                    name = "getCoroutineContext"
+                    paramCount = 0
+                }
+            }
+        }
+    }.firstOrNull { ctor ->
+        ctor.invokes.any { it.descriptor.contains("Lkotlin/coroutines/CoroutineContext;->plus(") } &&
+            ctor.invokes.any { it.name == "<init>" && it.paramTypeNames == listOf("java.lang.String") }
+    }?.declaredClassName ?: return@findMethodListDirect emptyList()
+
+    val instanceMethods = findMethod {
+        matcher {
+            declaredClass(trackerClass)
+        }
+    }.filter { it.isConcreteInstance() && it.name != "<init>" }
+
+    val suspendTrack = instanceMethods.singleOrNull { method ->
+        method.returnTypeName == "java.lang.Object" &&
+            method.paramCount == 2 &&
+            method.paramTypeNames[0] !in PRIMITIVE_TYPES &&
+            !method.paramTypeNames[0].startsWith("java.")
+    } ?: return@findMethodListDirect emptyList()
+
+    val eventType = suspendTrack.paramTypeNames[0]
+
+    val track = instanceMethods.singleOrNull { method ->
+        method.returnTypeName == "void" &&
+            method.paramTypeNames == listOf(eventType)
+    } ?: return@findMethodListDirect emptyList()
+
+    val dispatch = instanceMethods.singleOrNull { method ->
+        method.returnTypeName == "void" &&
+            method.paramCount == 1 &&
+            method.paramTypeNames[0] != eventType &&
+            method.invokes.any { inv ->
+                inv.declaredClassName == trackerClass &&
+                    inv.name == track.name &&
+                    inv.paramTypeNames == listOf(eventType)
+            }
+    } ?: return@findMethodListDirect emptyList()
+
+    listOf(suspendTrack, track, dispatch)
+}
+
 // =============================================================================
 // 4. Promotions, Surveys, Scam Feed & Update Prompts
 // =============================================================================
@@ -485,4 +551,276 @@ val forcedUpdateTypeMethod = findMethodDirect {
             addUsingString("forcedUpdate_appVersion", StringMatchType.Contains)
         }
     }.single()
+}
+
+// =============================================================================
+// 5. Layout, After-Call & Age Signals
+// =============================================================================
+
+val callAssistantFeatureMethod = findMethodDirect {
+    findMethod {
+        matcher {
+            returnType = "boolean"
+            paramCount = 0
+            addUsingString("featureCallAssistant", StringMatchType.Equals)
+        }
+    }.single()
+}
+
+val fullscreenAcsConfigMethods = findMethodListDirect {
+    findMethod {
+        matcher {
+            declaredClass(FULLSCREEN_ACS_CONFIG_CLASS)
+            returnType = FACS_BEHAVIOR_CLASS
+            paramCount = 0
+        }
+    }.filter { it.isConcreteInstance() }
+}
+
+val acsRulesMethod = findMethodDirect {
+    findMethod {
+        matcher {
+            returnType = "boolean"
+            paramTypes(listOf(HISTORY_EVENT_CLASS, FILTER_MATCH_CLASS, "boolean", "boolean"))
+            addUsingString(
+                "ACS for phonebook contacts is disabled or ACS for all incoming",
+                StringMatchType.StartsWith,
+            )
+        }
+    }.single()
+}
+
+val facsBehaviorMethod = findMethodDirect {
+    findMethod {
+        matcher {
+            returnType = FACS_BEHAVIOR_CLASS
+            paramTypes(listOf(HISTORY_EVENT_CLASS, "boolean", "boolean", "boolean"))
+            addUsingString("afterCallForPbContacts", StringMatchType.Equals)
+        }
+    }.first { it.references("getUnlockedPbIncomingAccept") }
+}
+
+val afterCallScreenLauncherMethods = findMethodListDirect {
+    findMethod {
+        matcher {
+            declaredClass {
+                addInterface(AFTER_CALL_SCREEN_CLASS)
+            }
+            returnType = "void"
+            paramTypes(listOf(AFTER_CALL_HISTORY_EVENT_CLASS))
+        }
+    }.filter { it.isConcreteInstance() }
+}
+
+val contactSavedMethod = findMethodDirect {
+    val rules = findMethod {
+        matcher {
+            returnType = "boolean"
+            paramTypes(listOf(HISTORY_EVENT_CLASS, FILTER_MATCH_CLASS, "boolean", "boolean"))
+            addUsingString(
+                "ACS for phonebook contacts is disabled or ACS for all incoming",
+                StringMatchType.StartsWith,
+            )
+        }
+    }.single()
+
+    rules.invokes
+        .filter {
+            it.declaredClassName == CONTACT_CLASS &&
+                it.returnTypeName == "boolean" &&
+                it.paramCount == 0
+        }
+        .distinctBy { it.descriptor }
+        .single()
+}
+
+private val STRING_BUILDER_DESC = "Ljava/lang/StringBuilder;"
+private val IGET_OPCODES = setOf(
+    Opcode.IGET,
+    Opcode.IGET_WIDE,
+    Opcode.IGET_OBJECT,
+    Opcode.IGET_BOOLEAN,
+    Opcode.IGET_BYTE,
+    Opcode.IGET_CHAR,
+    Opcode.IGET_SHORT,
+)
+private val CONST_STRING_OPCODES = setOf(
+    Opcode.CONST_STRING,
+    Opcode.CONST_STRING_JUMBO,
+)
+private val WIDE_OPCODES = setOf(
+    Opcode.MOVE_WIDE,
+    Opcode.MOVE_WIDE_FROM16,
+    Opcode.MOVE_WIDE_16,
+    Opcode.MOVE_RESULT_WIDE,
+    Opcode.CONST_WIDE_16,
+    Opcode.CONST_WIDE_32,
+    Opcode.CONST_WIDE,
+    Opcode.CONST_WIDE_HIGH16,
+    Opcode.IGET_WIDE,
+    Opcode.SGET_WIDE,
+    Opcode.AGET_WIDE,
+)
+
+private fun List<String>.firstRegisters(first: Int): List<Int> =
+    runningFold(first) { reg, type -> reg + if (type == "long" || type == "double") 2 else 1 }.dropLast(1)
+
+private fun MethodData.isStringBuilderAppend(): Boolean =
+    declaredClass?.descriptor == STRING_BUILDER_DESC &&
+        (name == "append" || name == "<init>") &&
+        paramCount == 1
+
+private fun appendOrder(helper: MethodData): List<Int?> {
+    val instructions = helper.instructions
+    val written = mutableSetOf<Int>()
+    val unwrittenSourceRegs = mutableListOf<Int>()
+    for (ins in instructions) {
+        val dst = ins.writeRegister
+        val srcStart = if (dst != null) 1 else 0
+        for (i in srcStart until ins.registerCount) {
+            val reg = ins.register(i)
+            if (reg !in written) unwrittenSourceRegs += reg
+        }
+        if (dst != null) {
+            written += dst
+            if (ins.opcodeEnum in WIDE_OPCODES) written += dst + 1
+        }
+    }
+    val firstParamReg = unwrittenSourceRegs.minOrNull() ?: return emptyList()
+    val paramByReg = helper.paramTypeNames.firstRegisters(firstParamReg)
+        .withIndex()
+        .associate { (idx, reg) -> reg to idx }
+    return instructions.mapNotNull { ins ->
+        if (ins.methodRef?.isStringBuilderAppend() != true) return@mapNotNull null
+        ins.registerOrNull(1)?.let(paramByReg::get)
+    }
+}
+
+private fun DexKitBridge.resolveHistoryEventFields(): Map<String, FieldData> {
+    val toStringMethod = findMethod {
+        matcher {
+            declaredClass(HISTORY_EVENT_CLASS)
+            name = "toString"
+            returnType = "java.lang.String"
+            paramCount = 0
+            addUsingString("HistoryEvent:{id=", StringMatchType.StartsWith)
+        }
+    }.single()
+
+    val instructions = toStringMethod.instructions
+    fun writer(beforeIndex: Int, reg: Int): InstructionData? =
+        instructions.subList(0, beforeIndex).lastOrNull { it.writeRegister == reg }
+
+    val appended = mutableListOf<InstructionData?>()
+    instructions.forEachIndexed { index, ins ->
+        val call = ins.methodRef ?: return@forEachIndexed
+        val args = (0 until ins.registerCount).map { ins.register(it) }
+        if (call.isStringBuilderAppend()) {
+            appended += args.getOrNull(1)?.let { writer(index, it) }
+            return@forEachIndexed
+        }
+        if (ins.opcodeEnum != Opcode.INVOKE_STATIC && ins.opcodeEnum != Opcode.INVOKE_STATIC_RANGE) {
+            return@forEachIndexed
+        }
+        val helper = findMethod {
+            matcher {
+                declaredClass(call.declaredClassName)
+                name = call.name
+                accessFlags(DexAccessFlags.STATIC)
+            }
+        }.firstOrNull {
+            it.returnTypeName == call.returnTypeName && it.paramTypeNames == call.paramTypeNames
+        } ?: return@forEachIndexed
+        val slots = call.paramTypeNames.firstRegisters(0)
+        appendOrder(helper).forEach { paramIdx ->
+            appended += paramIdx?.let { slots.getOrNull(it) }?.let { args.getOrNull(it) }?.let { writer(index, it) }
+        }
+    }
+
+    val result = mutableMapOf<String, FieldData>()
+    appended.zipWithNext().forEach { (labelIns, valueIns) ->
+        if (labelIns?.opcodeEnum !in CONST_STRING_OPCODES || valueIns?.opcodeEnum !in IGET_OPCODES) return@forEach
+        val text = labelIns?.string ?: return@forEach
+        val field = valueIns?.fieldRef ?: return@forEach
+        if (!text.endsWith("=") || field.declaredClassName != HISTORY_EVENT_CLASS) return@forEach
+        val head = text.removeSuffix("=")
+        val name = head.substring(maxOf(head.lastIndexOf('('), head.lastIndexOf(' '), head.lastIndexOf('{')) + 1)
+        if (name.isNotEmpty() && name.length < head.length) {
+            result[name] = field
+        }
+    }
+    return result
+}
+
+val historyEventTypeField = findFieldDirect {
+    resolveHistoryEventFields()["type"]
+        ?: error("HistoryEvent.type field not found in toString()")
+}
+
+val historyEventContactField = findFieldDirect {
+    resolveHistoryEventFields()["contact"]
+        ?: run {
+            val rules = findMethod {
+                matcher {
+                    returnType = "boolean"
+                    paramTypes(listOf(HISTORY_EVENT_CLASS, FILTER_MATCH_CLASS, "boolean", "boolean"))
+                    addUsingString(
+                        "ACS for phonebook contacts is disabled or ACS for all incoming",
+                        StringMatchType.StartsWith,
+                    )
+                }
+            }.single()
+            rules.instructions.firstNotNullOf { ins ->
+                ins.fieldRef?.takeIf {
+                    ins.opcodeEnum == Opcode.IGET_OBJECT &&
+                        it.declaredClassName == HISTORY_EVENT_CLASS &&
+                        it.className == CONTACT_CLASS
+                }
+            }
+        }
+}
+
+val historyEventNormalizedNumberField = findFieldDirect {
+    resolveHistoryEventFields()["normalizedNumber"]
+        ?: error("HistoryEvent.normalizedNumber field not found in toString()")
+}
+
+val historyEventRawNumberField = findFieldDirect {
+    resolveHistoryEventFields()["rawNumber"]
+        ?: error("HistoryEvent.rawNumber field not found in toString()")
+}
+
+private fun DexKitBridge.findAgeSignalsErrorMapper(): MethodData {
+    val checkerClass = findMethod {
+        matcher {
+            addUsingString("PLAY_STORE_NOT_FOUND", StringMatchType.Equals)
+            addUsingString("PLAY_STORE_VERSION_OUTDATED", StringMatchType.Equals)
+            addUsingString("APP_NOT_OWNED", StringMatchType.Equals)
+            addUsingString("SDK_VERSION_OUTDATED", StringMatchType.Equals)
+        }
+    }.first().declaredClassName
+
+    return findMethod {
+        matcher {
+            declaredClass(checkerClass)
+            accessFlags(DexAccessFlags.PUBLIC or DexAccessFlags.FINAL)
+            paramTypes(listOf("int"))
+            addUsingString("US", StringMatchType.Equals)
+            addUsingString("BR", StringMatchType.Equals)
+        }
+    }.single { it.returnTypeName !in PRIMITIVE_TYPES }
+}
+
+val ageSignalsErrorMapperMethod = findMethodDirect {
+    findAgeSignalsErrorMapper()
+}
+
+val ageSignalsPassField = findFieldDirect {
+    val mapper = findAgeSignalsErrorMapper()
+    val insns = mapper.instructions
+    val switchIdx = insns.indexOfFirst { it.opcodeEnum == Opcode.PACKED_SWITCH }
+    check(switchIdx >= 0) { "AgeSignals error mapper has no packed-switch" }
+    val passIns = insns.getOrNull(switchIdx + 1)
+    check(passIns?.opcodeEnum == Opcode.SGET_OBJECT) { "AgeSignals default branch is not sget-object" }
+    passIns!!.fieldRef!!
 }

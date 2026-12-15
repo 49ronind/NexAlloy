@@ -20,6 +20,8 @@ private const val PROFILE_AWEME_LIST_FRAGMENT =
     "Lcom/ss/android/ugc/profile/business/profile/tab/AwemeListFragmentImpl;"
 private const val TAKO_RIGHT_BOTTOM_ENTRANCE =
     "Lcom/ss/android/ugc/aweme/tako/otherpage/feed/mainentrance/ui/"
+private const val COMMERCE_PROMOTE_SERVICE_DESC =
+    "Lcom/ss/android/ugc/aweme/commercialize/promote/service/CommercePromoteService;"
 
 object MainFeedResponseFingerprint : Fingerprint(
     definingClass = "Lcom/ss/android/ugc/aweme/feed/FeedApiService;",
@@ -248,4 +250,42 @@ object TakoCommentTopBarCanShowFingerprint : Fingerprint(
     custom = {
         paramCount(5)
     },
+)
+
+// Promote offers on user's own videos (HushFeed #695)
+
+object AwemeBannersFingerprint : Fingerprint(
+    definingClass = AWEME_DESC,
+    name = "getBanners",
+    returnType = "Ljava/util/List;",
+    parameters = emptyList(),
+)
+
+object PromoteBannerCheckFingerprint : Fingerprint(
+    definingClass = COMMERCE_PROMOTE_SERVICE_DESC,
+    returnType = "Z",
+    parameters = listOf(AWEME_DESC, "Ljava/lang/Boolean;", "Ljava/lang/String;", "Ljava/lang/String;"),
+    strings = listOf("bottom_banner", "no_entrance"),
+)
+
+object PromoteButtonCheckFingerprint : Fingerprint(
+    definingClass = COMMERCE_PROMOTE_SERVICE_DESC,
+    returnType = "Z",
+    parameters = listOf(AWEME_DESC, "Ljava/lang/String;", "Ljava/lang/String;"),
+    strings = listOf("bottom_button", "no_entrance"),
+)
+
+object PromotePostPushFingerprint : Fingerprint(
+    definingClass = COMMERCE_PROMOTE_SERVICE_DESC,
+    returnType = "Z",
+    parameters = listOf("L", AWEME_DESC, "Ljava/lang/String;"),
+    strings = listOf("promote_post_push_list"),
+)
+
+// Profile Minis icon card view (HushFeed #697)
+
+object ProfileMinisCardViewFingerprint : Fingerprint(
+    definingClass = "Lcom/ss/android/ugc/profile/business/profile/menu/business/content/minis/ContentCellRichCardUIComponent;",
+    returnType = "Landroid/view/View;",
+    parameters = listOf("Lcom/ss/android/ugc/profile/platform/base/data/ProfileComponentUIConfig;"),
 )

@@ -20,6 +20,8 @@ val HidePromotions = patch(
     TruecallerRuntimeState.featureToggleOverrides["featureVerifiedBusinessAwareness"] = false
     TruecallerRuntimeState.featureToggleOverrides["featureBizPriorityCallAwareness"] = false
     TruecallerRuntimeState.featureToggleOverrides["DisableWVMNotifications_65487"] = true
+    TruecallerRuntimeState.featureToggleOverrides["ShowSocialProofBanner_60490"] = false
+    TruecallerRuntimeState.featureToggleOverrides["EnableACSPremiumPromo_45105"] = false
 
     // 2. Per-context referral gate -> false
     runCatching {
@@ -50,6 +52,7 @@ val DisableNags = patch(
     TruecallerRuntimeState.featureToggleOverrides["featureFeedbackSurvey"] = false
     TruecallerRuntimeState.featureToggleOverrides["featureInvalidProfileNotification"] = false
     TruecallerRuntimeState.featureToggleOverrides["featureCtTabsMigrationTooltip"] = false
+    TruecallerRuntimeState.featureToggleOverrides["featureMessagingShortcutNudge"] = false
 }
 
 val HideSurveys = patch(

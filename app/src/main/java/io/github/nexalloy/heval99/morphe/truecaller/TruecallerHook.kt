@@ -15,5 +15,10 @@ val TruecallerPatches: Array<Patch> = arrayOf(
     HideSurveys,
     HideScamFeed,
     DisableUpdatePrompts,
+    HideAssistantTab,
+    HideFamilyButton,
+    HideAfterCallForContacts,
+    HideAfterCallForMissedContacts,
+    AgeSignalsErrorPass,
     ApplySharedOverrides,
 )
