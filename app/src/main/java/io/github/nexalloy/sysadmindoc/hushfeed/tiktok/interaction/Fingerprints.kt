@@ -155,7 +155,7 @@ val searchPlayerField = findFieldDirect {
         ins.fieldRef?.takeIf {
             ins.opcodeEnum == Opcode.IGET_OBJECT &&
                 it.declaredClassName == controller.declaredClassName &&
-                it.className == pauseType
+                it.typeName == pauseType
         }
     }
 }

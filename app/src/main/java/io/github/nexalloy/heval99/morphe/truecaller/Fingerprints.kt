@@ -634,7 +634,6 @@ val contactSavedMethod = findMethodDirect {
         .single()
 }
 
-private val STRING_BUILDER_DESC = "Ljava/lang/StringBuilder;"
 private val IGET_OPCODES = setOf(
     Opcode.IGET,
     Opcode.IGET_WIDE,
@@ -666,7 +665,7 @@ private fun List<String>.firstRegisters(first: Int): List<Int> =
     runningFold(first) { reg, type -> reg + if (type == "long" || type == "double") 2 else 1 }.dropLast(1)
 
 private fun MethodData.isStringBuilderAppend(): Boolean =
-    declaredClass?.descriptor == STRING_BUILDER_DESC &&
+    declaredClassName == "java.lang.StringBuilder" &&
         (name == "append" || name == "<init>") &&
         paramCount == 1
 
@@ -774,7 +773,7 @@ val historyEventContactField = findFieldDirect {
                 ins.fieldRef?.takeIf {
                     ins.opcodeEnum == Opcode.IGET_OBJECT &&
                         it.declaredClassName == HISTORY_EVENT_CLASS &&
-                        it.className == CONTACT_CLASS
+                        it.typeName == CONTACT_CLASS
                 }
             }
         }

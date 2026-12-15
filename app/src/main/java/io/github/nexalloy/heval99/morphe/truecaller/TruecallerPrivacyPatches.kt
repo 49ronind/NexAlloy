@@ -160,10 +160,11 @@ val DisableTelemetry = patch(
 
         ::analyticsTrackerMethods.dexMethodList.forEach { method ->
             runCatching {
+                val reflected = method.toMethod()
                 when {
-                    method.returnType == Void.TYPE ->
+                    reflected.returnType == Void.TYPE ->
                         method.hookMethod(XC_MethodReplacement.DO_NOTHING)
-                    method.parameterTypes.size == 2 && targetUnit != null ->
+                    reflected.parameterTypes.size == 2 && targetUnit != null ->
                         method.hookMethod(XC_MethodReplacement.returnConstant(targetUnit))
                 }
             }

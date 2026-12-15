@@ -237,7 +237,7 @@ private fun DexKitBridge.findOfflineDaoImplMethods(): Pair<MethodData, MethodDat
         }.singleOrNull { method ->
             (method.accessFlags and APP_AB_NON_CONCRETE_MASK) == 0 &&
                 method.instructions.any { ins ->
-                    ins.opcodeEnum == Opcode.IGET_OBJECT && ins.fieldRef?.className == statementClass
+                    ins.opcodeEnum == Opcode.IGET_OBJECT && ins.fieldRef?.typeName == statementClass
                 }
         }
         resetMethod?.let { it to queryMethod }
