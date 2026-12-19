@@ -16,6 +16,13 @@ internal object TruecallerRuntimeState {
     val defaultBooleanPrefs = ConcurrentHashMap<String, Boolean>()
 }
 
+internal fun resolveTargetUnit(classLoader: ClassLoader): Any? = runCatching {
+    val unitClass = classLoader.loadClass("kotlin.Unit")
+    unitClass.declaredFields.firstOrNull {
+        Modifier.isStatic(it.modifiers) && it.type == unitClass
+    }?.apply { isAccessible = true }?.get(null)
+}.getOrNull()
+
 private val SERVER_BACKED_FEATURES = setOf("CALL_ASSISTANT", "FAMILY_SHARING")
 
 val EnablePremium = patch(
@@ -101,10 +108,7 @@ val EnablePremium = patch(
 
     // 7. Premium status sync writer -> return target app's kotlin.Unit before server FREE state overwrites local settings
     runCatching {
-        val unitClass = classLoader.loadClass("kotlin.Unit")
-        val targetUnit = unitClass.declaredFields.firstOrNull {
-            Modifier.isStatic(it.modifiers) && it.type == unitClass
-        }?.apply { isAccessible = true }?.get(null)
+        val targetUnit = resolveTargetUnit(classLoader)
         if (targetUnit != null) {
             ::premiumStatusWriterMethod.hookMethod(XC_MethodReplacement.returnConstant(targetUnit))
         }

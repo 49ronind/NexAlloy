@@ -179,16 +179,27 @@ val ultraHdExportGateMethods = findMethodListDirect {
 private const val WATERMARK_BIZ_CLASS_NAME = "com.vega.subscription.biz.function.WatermarkBusinessFunction"
 private const val WATERMARK_SCENE_PARAMS_CLASS = "com.vega.subscriptionapi.biz.function.WatermarkSceneParams"
 
-private fun DexKitBridge.isCapCut205WatermarkLayout(): Boolean =
-    findMethod {
-        matcher {
-            declaredClass(WATERMARK_BIZ_CLASS_NAME)
-            name = "D4"
-            accessFlags(DexAccessFlags.PUBLIC or DexAccessFlags.FINAL)
-            returnType = "boolean"
-            paramTypes(listOf(WATERMARK_SCENE_PARAMS_CLASS))
+private enum class CapCutLayout { V203, V205, V206 }
+
+private fun detectCapCutLayout(candidates: List<MethodData>): CapCutLayout = when {
+    candidates.any { it.name == "F4" && it.paramTypeNames == listOf(WATERMARK_SCENE_PARAMS_CLASS) } ->
+        CapCutLayout.V206
+    candidates.any { it.name == "D4" && it.paramTypeNames == listOf(WATERMARK_SCENE_PARAMS_CLASS) } ->
+        CapCutLayout.V205
+    else -> CapCutLayout.V203
+}
+
+private fun DexKitBridge.detectCapCutLayout(): CapCutLayout =
+    detectCapCutLayout(
+        findMethod {
+            matcher {
+                declaredClass(WATERMARK_BIZ_CLASS_NAME)
+                accessFlags(DexAccessFlags.PUBLIC or DexAccessFlags.FINAL)
+                returnType = "boolean"
+                paramTypes(listOf(WATERMARK_SCENE_PARAMS_CLASS))
+            }
         }
-    }.isNotEmpty()
+    )
 
 val watermarkRemovalTrueMethods = findMethodListDirect {
     val candidates = findMethod {
@@ -198,20 +209,35 @@ val watermarkRemovalTrueMethods = findMethodListDirect {
             returnType = "boolean"
         }
     }
-    val isV205 = candidates.any {
-        it.name == "D4" && it.paramTypeNames == listOf(WATERMARK_SCENE_PARAMS_CLASS)
+    val layout = detectCapCutLayout(candidates)
+    val scenePrimary = when (layout) {
+        CapCutLayout.V206 -> "F4"
+        CapCutLayout.V205 -> "D4"
+        CapCutLayout.V203 -> "C4"
     }
-    val scenePrimary = if (isV205) "D4" else "C4"
-    val benefitPrimary = if (isV205) "E4" else "D4"
-    val benefitWithContext = if (isV205) "G4" else "F4"
-    val benefitSecondary = if (isV205) "x4" else "w4"
+    val sceneSecondary = if (layout == CapCutLayout.V206) "N0" else "P0"
+    val benefitPrimary = when (layout) {
+        CapCutLayout.V206 -> "G4"
+        CapCutLayout.V205 -> "E4"
+        CapCutLayout.V203 -> "D4"
+    }
+    val benefitWithContext = when (layout) {
+        CapCutLayout.V206 -> "I4"
+        CapCutLayout.V205 -> "G4"
+        CapCutLayout.V203 -> "F4"
+    }
+    val benefitSecondary = when (layout) {
+        CapCutLayout.V206 -> "z4"
+        CapCutLayout.V205 -> "x4"
+        CapCutLayout.V203 -> "w4"
+    }
 
     buildList {
         candidates.firstOrNull {
             it.name == scenePrimary && it.paramTypeNames == listOf(WATERMARK_SCENE_PARAMS_CLASS)
         }?.let(::add)
         candidates.firstOrNull {
-            it.name == "P0" && it.paramTypeNames == listOf(WATERMARK_SCENE_PARAMS_CLASS)
+            it.name == sceneSecondary && it.paramTypeNames == listOf(WATERMARK_SCENE_PARAMS_CLASS)
         }?.let(::add)
         candidates.firstOrNull {
             it.name == benefitPrimary && it.paramTypeNames == listOf(BENEFIT_RESOURCE_CLASS)
@@ -228,7 +254,11 @@ val watermarkRemovalTrueMethods = findMethodListDirect {
 }
 
 val watermarkDefaultFalseMethods = findMethodListDirect {
-    val targetName = if (isCapCut205WatermarkLayout()) "B2" else "A2"
+    val targetName = when (detectCapCutLayout()) {
+        CapCutLayout.V206 -> "D2"
+        CapCutLayout.V205 -> "B2"
+        CapCutLayout.V203 -> "A2"
+    }
     findMethod {
         matcher {
             declaredClass(WATERMARK_BIZ_CLASS_NAME)
@@ -389,7 +419,11 @@ val networkUtilsVpnMethod = findMethodDirect {
     if (semantic.size == 1) {
         semantic.single()
     } else {
-        val targetName = if (isCapCut205WatermarkLayout()) "l" else "g"
+        val targetName = when (detectCapCutLayout()) {
+            CapCutLayout.V206 -> "h"
+            CapCutLayout.V205 -> "l"
+            CapCutLayout.V203 -> "g"
+        }
         candidates.single { it.name == targetName }
     }
 }

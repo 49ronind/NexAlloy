@@ -403,6 +403,71 @@ val sessionsEnabledOverrideMethod = findMethodDirect {
     }.single()
 }
 
+private data class AnalyticsTrackerMethods(
+    val suspendTrack: MethodData,
+    val track: MethodData,
+    val dispatch: MethodData,
+)
+
+private fun org.luckypray.dexkit.DexKitBridge.findAnalyticsTrackerMethods(): AnalyticsTrackerMethods? {
+    val trackerClass = findMethod {
+        matcher {
+            name = "<init>"
+            returnType = "void"
+            addUsingString("Analytics", StringMatchType.Equals)
+        }
+    }.firstOrNull { ctor ->
+        val cls = ctor.declaredClass ?: return@firstOrNull false
+        val hasCoroutineContextGetter = cls.methods.any {
+            it.name == "getCoroutineContext" && it.paramCount == 0
+        }
+        if (!hasCoroutineContextGetter) return@firstOrNull false
+        val hasContextPlus = ctor.invokes.any {
+            it.className == "kotlin.coroutines.CoroutineContext" && it.name == "plus"
+        }
+        val hasCoroutineNameCtor = ctor.invokes.any {
+            it.name == "<init>" && it.paramTypeNames == listOf("java.lang.String")
+        }
+        hasContextPlus && hasCoroutineNameCtor
+    }?.declaredClass ?: return null
+
+    val instanceMethods = trackerClass.methods.filter {
+        it.isConcreteInstance() && it.name != "<init>" && it.name != "<clinit>"
+    }
+    val suspendTrack = instanceMethods.singleOrNull { method ->
+        val params = method.paramTypeNames
+        method.returnTypeName == "java.lang.Object" &&
+            params.size == 2 &&
+            !params[0].startsWith("java.") &&
+            params[0] !in PRIMITIVE_TYPES
+    } ?: return null
+    val eventType = suspendTrack.paramTypeNames[0]
+    val track = instanceMethods.singleOrNull { method ->
+        method.returnTypeName == "void" && method.paramTypeNames == listOf(eventType)
+    } ?: return null
+    val dispatch = instanceMethods.singleOrNull { method ->
+        method.returnTypeName == "void" &&
+            method.paramCount == 1 &&
+            method.paramTypeNames[0] != eventType &&
+            method.invokes.any { inv ->
+                inv.className == trackerClass.name &&
+                    inv.name == track.name &&
+                    inv.paramTypeNames == listOf(eventType)
+            }
+    } ?: return null
+    return AnalyticsTrackerMethods(suspendTrack = suspendTrack, track = track, dispatch = dispatch)
+}
+
+val analyticsTrackerVoidMethods = findMethodListDirect {
+    val found = findAnalyticsTrackerMethods() ?: return@findMethodListDirect emptyList()
+    listOf(found.track, found.dispatch)
+}
+
+val analyticsTrackerSuspendMethods = findMethodListDirect {
+    val found = findAnalyticsTrackerMethods() ?: return@findMethodListDirect emptyList()
+    listOf(found.suspendTrack)
+}
+
 // =============================================================================
 // 4. Promotions, Surveys, Scam Feed & Update Prompts
 // =============================================================================

@@ -99,7 +99,7 @@ val DisableWhoViewedMe = patch(
 
 val DisableTelemetry = patch(
     name = "Disable Telemetry",
-    description = "Disables AppStartTracker, CleverTap, AppsFlyer, Crashlytics, Firebase Sessions, and first-party reporting toggles.",
+    description = "Disables AppStartTracker, CleverTap, AppsFlyer, Crashlytics, Firebase Sessions, first-party AnalyticsTracker, and telemetry reporting toggles.",
 ) {
     // 1. AppStartTracker
     runCatching {
@@ -142,6 +142,26 @@ val DisableTelemetry = patch(
     TruecallerRuntimeState.featureToggleOverrides["featureUploadTelecomOperatorNames"] = false
     TruecallerRuntimeState.featureToggleOverrides["featureAppProcessHeartbeatReporter"] = false
     TruecallerRuntimeState.featureToggleOverrides["featureCleverTapNotificationsTracking"] = false
+    TruecallerRuntimeState.featureToggleOverrides["featureTrackWearables_50625"] = false
+    TruecallerRuntimeState.featureToggleOverrides["trackOtherVerificationApps_62593"] = false
+    TruecallerRuntimeState.featureToggleOverrides["featureViewImpressionPixels"] = false
+    TruecallerRuntimeState.featureToggleOverrides["featureFireClickCoordinateEventPixel"] = false
+    TruecallerRuntimeState.featureToggleOverrides["featureDiagnosticContactDataCollection"] = false
+    TruecallerRuntimeState.featureToggleOverrides["featureBackgroundWorkMetrics"] = false
+    TruecallerRuntimeState.featureToggleOverrides["featureLogSharedPrefsStats"] = false
+
+    // 8. First-party AnalyticsTracker (CoroutineName("Analytics")): drop track(event), dispatch(result), and suspend track(event)
+    runCatching {
+        ::analyticsTrackerVoidMethods.dexMethodList.forEach { method ->
+            runCatching { method.hookMethod(XC_MethodReplacement.DO_NOTHING) }
+        }
+    }
+    runCatching {
+        val targetUnit = resolveTargetUnit(classLoader) ?: return@runCatching
+        ::analyticsTrackerSuspendMethods.dexMethodList.forEach { method ->
+            runCatching { method.hookMethod(XC_MethodReplacement.returnConstant(targetUnit)) }
+        }
+    }
 }
 
 val PrivacyDefaults = patch(
