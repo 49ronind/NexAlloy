@@ -10,8 +10,6 @@ import io.github.nexalloy.morphe.InstructionLocation.MatchAfterWithin
 import io.github.nexalloy.morphe.InstructionLocation.MatchFirst
 import io.github.nexalloy.morphe.Opcode
 import io.github.nexalloy.morphe.OpcodesFilter
-import io.github.nexalloy.morphe.StrictQuery
-import io.github.nexalloy.morphe.StringComparisonType
 import io.github.nexalloy.morphe.fieldAccess
 import io.github.nexalloy.morphe.findClassDirect
 import io.github.nexalloy.morphe.findFieldDirect
@@ -20,12 +18,12 @@ import io.github.nexalloy.morphe.findMethodListDirect
 import io.github.nexalloy.morphe.literal
 import io.github.nexalloy.morphe.methodCall
 import io.github.nexalloy.morphe.opcode
+import io.github.nexalloy.morphe.shared.misc.videoinformation.PlayerControllerSetTimeReferenceFingerprint
 import io.github.nexalloy.morphe.shared.misc.videoinformation.seekSourceUnknownField
 import io.github.nexalloy.morphe.string
 import io.github.nexalloy.morphe.youtube.shared.PlaybackSpeedOnItemClickParentFingerprint
 import io.github.nexalloy.morphe.youtube.shared.VideoQualityChangedFingerprint
 import io.github.nexalloy.morphe.youtube.shared.VideoQualityClass
-import org.luckypray.dexkit.query.enums.OpCodeMatchType
 import org.luckypray.dexkit.result.FieldUsingType
 
 @SkipTest
@@ -132,17 +130,6 @@ val setPlaybackSpeedMethodReference = findMethodDirect {
 
 val PlayerControllerClass = findClassDirect { setPlaybackSpeedMethodReference().declaredClass!! }
 
-internal object PlayerControllerSetTimeReferenceFingerprint : Fingerprint(
-    filters = listOf(
-        methodCall(
-            opcode = Opcode.INVOKE_DIRECT_RANGE,
-            name = "<init>",
-            parameters = listOf("J", "J", "J", "J", "J", "J", "J", "Z", "Ljava/lang/String;")
-        ),
-        string("Media progress reported outside media playback: ", comparison = StringComparisonType.CONTAINS)
-    )
-)
-
 val timeMethod = findMethodDirect {
     PlayerControllerSetTimeReferenceFingerprint.instructionMatches.first().instruction.methodRef!!
 }
@@ -230,14 +217,12 @@ object MdxSeekFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
     returnType = "Z",
     parameters = listOf("J", "L"),
-    filters = OpcodesFilter.opcodesToFilters(
-        Opcode.INVOKE_VIRTUAL,
-        Opcode.MOVE_RESULT,
-        Opcode.RETURN,
-    ),
-    custom = {
-        opCodesMatcher!!.matchType = OpCodeMatchType.Equals
-    }
+    // The relative seek method ends with the same opcodes but has a longer body.
+    filters = listOf(
+        opcode(Opcode.INVOKE_VIRTUAL, location = MatchFirst()),
+        opcode(Opcode.MOVE_RESULT, location = MatchAfterImmediately()),
+        opcode(Opcode.RETURN, location = MatchAfterImmediately())
+    )
 )
 
 val mdxSeekSourceType = findClassDirect {
@@ -310,7 +295,6 @@ val mdxGetVideoTime = findMethodDirect {
 /**
  * Resolves with the class found in [VideoQualityChangedFingerprint].
  */
-@StrictQuery
 internal object PlaybackSpeedMenuSpeedChangedFingerprint : Fingerprint(
     classFingerprint = VideoQualityChangedFingerprint,
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
@@ -339,7 +323,6 @@ internal object VideoQualitySetterFingerprint : Fingerprint(
 /**
  * Matches with the class found in [VideoQualitySetterFingerprint].
  */
-@StrictQuery
 internal object SetVideoQualityFingerprint : Fingerprint(
     classFingerprint = VideoQualitySetterFingerprint,
     returnType = "V",

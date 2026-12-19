@@ -5,14 +5,16 @@ import io.github.nexalloy.TargetApp
 import io.github.nexalloy.morphe.AccessFlags
 import io.github.nexalloy.morphe.Fingerprint
 import io.github.nexalloy.morphe.Opcode
-import io.github.nexalloy.morphe.StrictQuery
 import io.github.nexalloy.morphe.checkCast
+import io.github.nexalloy.morphe.fieldAccess
 import io.github.nexalloy.morphe.findMethodDirect
 import io.github.nexalloy.morphe.methodCall
 import io.github.nexalloy.morphe.opcode
 import io.github.nexalloy.morphe.string
+import java.lang.reflect.Modifier
+import org.luckypray.dexkit.DexKitBridge
+import org.luckypray.dexkit.result.ClassData
 
-@StrictQuery
 internal object NewElementProtoParserFingerprint : Fingerprint(
     classFingerprint = ProtoStuffReflectionFingerprint,
     isStatic = true,
@@ -53,7 +55,8 @@ internal object ResourceBytesFingerprint : Fingerprint(
 )
 
 /**
- * Reads the bytes of a list element to choose RenderNext or Litho. An empty element uses Litho.
+ * Reads the bytes of an element of a list, such as the feed, and returns if RenderNext draws the element
+ * instead of Litho. An element without bytes is drawn with Litho.
  */
 @TargetApp("youtube")
 internal object RenderNextEnablementCheckFingerprint : Fingerprint(
@@ -71,3 +74,38 @@ internal object ElementConverterFingerprint : Fingerprint(
     parameters = listOf("L"),
     filters = listOf(methodCall(returnType = "[B"), methodCall(reference = { RenderNextEnablementCheckFingerprint() }))
 )
+
+internal object ProtobufClassParseByteArrayFingerprint : Fingerprint(
+    name = "parseFrom",
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC),
+    returnType = "L",
+    parameters = listOf("L", "[B"),
+    filters = listOf(
+        fieldAccess(
+            opcode = Opcode.SGET_OBJECT,
+            definingClass = "Lcom/google/protobuf/ExtensionRegistryLite;",
+            type = "Lcom/google/protobuf/ExtensionRegistryLite;"
+        )
+    )
+)
+
+internal object ProtobufClassParseByteArrayWithRegistryFingerprint : Fingerprint(
+    classFingerprint = ProtobufClassParseByteArrayFingerprint,
+    name = "parseFrom",
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC),
+    returnType = "L",
+    parameters = listOf("L", "[B", "Lcom/google/protobuf/ExtensionRegistryLite;")
+)
+
+internal object GeneratedRegistryFingerprint : Fingerprint(
+    definingClass = "Lcom/google/protobuf/ExtensionRegistryLite;",
+    name = "getGeneratedRegistry",
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC),
+    returnType = "Lcom/google/protobuf/ExtensionRegistryLite;",
+    parameters = emptyList()
+)
+
+context(bridge: DexKitBridge)
+internal fun defaultInstance(type: ClassData) = type.fields.single {
+    Modifier.isStatic(it.modifiers) && Modifier.isFinal(it.modifiers) && it.type.descriptor == type.descriptor
+}

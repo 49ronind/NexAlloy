@@ -3,7 +3,6 @@ package io.github.nexalloy.sysadmindoc.hushfeed.tiktok.download
 import io.github.nexalloy.morphe.AccessFlags
 import io.github.nexalloy.morphe.Fingerprint
 import io.github.nexalloy.morphe.Opcode
-import io.github.nexalloy.morphe.StrictQuery
 import io.github.nexalloy.morphe.methodCall
 import org.luckypray.dexkit.query.enums.StringMatchType
 
@@ -45,7 +44,6 @@ object AwemeGetVideoFingerprint : Fingerprint(
     parameters = emptyList(),
 )
 
-@StrictQuery
 object CommentImageWatermarkFingerprint : Fingerprint(
     returnType = "V",
     parameters = listOf("Landroid/graphics/Bitmap;"),

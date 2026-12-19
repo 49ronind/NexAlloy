@@ -3,7 +3,6 @@ package io.github.nexalloy.sysadmindoc.hushfeed.tiktok.playback
 import io.github.nexalloy.morphe.AccessFlags
 import io.github.nexalloy.morphe.Fingerprint
 import io.github.nexalloy.morphe.Opcode
-import io.github.nexalloy.morphe.StrictQuery
 import io.github.nexalloy.morphe.fieldAccess
 import io.github.nexalloy.morphe.findMethodDirect
 import io.github.nexalloy.morphe.findMethodListDirect
@@ -16,7 +15,6 @@ object VideoEngineSetLoopingFingerprint : Fingerprint(
     parameters = listOf("Z"),
 )
 
-@StrictQuery
 object ShouldShowProgressBarFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC, AccessFlags.FINAL),
     returnType = "Z",

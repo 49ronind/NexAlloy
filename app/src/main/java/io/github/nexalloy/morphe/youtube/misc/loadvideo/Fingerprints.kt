@@ -11,7 +11,6 @@ import io.github.nexalloy.morphe.AccessFlags
 import io.github.nexalloy.morphe.Fingerprint
 import io.github.nexalloy.morphe.InstructionLocation.MatchAfterImmediately
 import io.github.nexalloy.morphe.Opcode
-import io.github.nexalloy.morphe.StrictQuery
 import io.github.nexalloy.morphe.fieldAccess
 import io.github.nexalloy.morphe.findMethodDirect
 import io.github.nexalloy.morphe.methodCall
@@ -51,7 +50,9 @@ internal object MiniAppOpenYtContentCommandEndpointFingerprint : Fingerprint(
     }
 )
 
-@StrictQuery
+/**
+ * The parameter is the app watch descriptor of [AppWatchDescriptorToStringFingerprint].
+ */
 internal object BackButtonFinishActivityOnNewVideoIntentFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
     returnType = "V",

@@ -2,7 +2,6 @@ package io.github.nexalloy.sysadmindoc.hushfeed.tiktok.misc
 
 import io.github.nexalloy.morphe.AccessFlags
 import io.github.nexalloy.morphe.Fingerprint
-import io.github.nexalloy.morphe.StrictQuery
 import io.github.nexalloy.morphe.findMethodDirect
 import io.github.nexalloy.morphe.findMethodListDirect
 import io.github.nexalloy.morphe.methodCall
@@ -25,7 +24,6 @@ object CheckSimChangeTaskFingerprint : Fingerprint(
     strings = listOf("last_sim_info", "last_check_time", "ttac_sim_change_detect"),
 )
 
-@StrictQuery
 object CommentClipDataBuilderFingerprint : Fingerprint(
     isStatic = true,
     returnType = "Landroid/content/ClipData;",

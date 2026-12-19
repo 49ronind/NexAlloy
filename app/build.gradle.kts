@@ -28,7 +28,7 @@ android {
 
     defaultConfig {
         applicationId = "io.github.chsbuffer.revancedxposed"
-        versionCode = 115
+        versionCode = 116
         versionName = "2.0.$versionCode"
         val patchVersion = Properties().apply {
             rootProject.file("morphe-patches/gradle.properties").inputStream().use { load(it) }
@@ -177,7 +177,7 @@ dependencies {
 //    implementation(libs.dexkit)
 
     // DexKit fork with instruction operand introspection
-    // https://github.com/NexAlloy/DexKit/commit/59d5d332a1ac1bc543d1588b9c9f0377ea3c6ea5
+    // https://github.com/NexAlloy/DexKit/commit/00971b192003fade91996fd8b0fd5a26effbf0c8
     implementation(":dexkit-android@aar")
     implementation("com.google.flatbuffers:flatbuffers-java:23.5.26") // dexkit dependency
     implementation(libs.annotation)
@@ -413,8 +413,21 @@ abstract class CopyResourcesTask @Inject constructor() : DefaultTask() {
             "dearrowbutton/drawable" to null,
             "speedbutton/drawable" to null,
             "navigationbar/drawable" to null,
+            "transcriptsearch/drawable" to null,
+            "unwatchedvideos/drawable" to null,
             "speed/drawable" to null,
         )
+
+        // Android resource file names cannot contain dots or hyphens. ResourceUtils falls back
+        // to the sanitized name when loading resources from the Xposed module package.
+        val spoofRawDir = File(baseDir, "spoof/raw")
+        val rawOutputDir = File(outputDir, "raw").apply { mkdirs() }
+        for (source in spoofRawDir.listFiles().orEmpty()) {
+            if (!source.isFile) continue
+            val name = source.nameWithoutExtension.replace('-', '_').replace('.', '_')
+            val extension = source.extension.takeIf { it.isNotEmpty() }?.let { ".$it" }.orEmpty()
+            source.copyTo(File(rawOutputDir, name + extension), overwrite = true)
+        }
 
         for ((resourcePath, excludes) in resourcePaths) {
             val dir = resourcePath.substringAfter('/')

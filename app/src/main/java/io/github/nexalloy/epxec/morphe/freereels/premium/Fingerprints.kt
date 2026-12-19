@@ -2,7 +2,6 @@ package io.github.nexalloy.epxec.morphe.freereels.premium
 
 import io.github.nexalloy.morphe.Fingerprint
 import io.github.nexalloy.morphe.Opcode
-import io.github.nexalloy.morphe.StrictQuery
 import io.github.nexalloy.morphe.fieldAccess
 import io.github.nexalloy.morphe.string
 
@@ -13,7 +12,6 @@ object FreereelsVipFingerprint : Fingerprint(
     parameters = emptyList(),
 )
 
-@StrictQuery
 object FreereelsDownloadAdsFingerprint : Fingerprint(
     definingClass = "Lcom/dramawave/feature/home/download/viewmodel/VideoDownloadViewModel;",
     name = "<init>",
@@ -33,7 +31,6 @@ object FreereelsDownloadAdsFingerprint : Fingerprint(
     ),
 )
 
-@StrictQuery
 object FreereelsDNSBlockFingerprint : Fingerprint(
     definingClass = "Lcom/dramawave/shared/ad/core/E;",
     name = "a",

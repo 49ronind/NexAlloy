@@ -2,7 +2,6 @@ package io.github.nexalloy.sysadmindoc.hushfeed.tiktok.privacy
 
 import io.github.nexalloy.morphe.AccessFlags
 import io.github.nexalloy.morphe.Fingerprint
-import io.github.nexalloy.morphe.StrictQuery
 import io.github.nexalloy.morphe.fieldAccess
 import io.github.nexalloy.morphe.findMethodDirect
 import io.github.nexalloy.morphe.findMethodListDirect
@@ -170,7 +169,6 @@ object InstallActiveCheckFingerprint : Fingerprint(
     },
 )
 
-@StrictQuery
 object OrbuLogSendFingerprint : Fingerprint(
     returnType = "Ljava/lang/Object;",
     parameters = listOf("Lttp/orbu/sdk/logging/LogParams;", "L"),
@@ -310,14 +308,12 @@ val chatRequestSendMethods = findMethodListDirect {
     }.filter { (it.accessFlags and DexAccessFlags.FINAL) == 0 }
 }
 
-@StrictQuery
 object ChatRequestSendWithHeadersFingerprint : Fingerprint(
     returnType = "V",
     parameters = listOf("I", REQUEST_BODY, "L", "Ljava/util/Map;", "[Ljava/lang/Object;"),
     filters = listOf(fieldAccess(definingClass = REQUEST, name = "headers")),
 )
 
-@StrictQuery
 object GreetingCardOpenedSendFingerprint : Fingerprint(
     name = "invokeSuspend",
     returnType = "Ljava/lang/Object;",

@@ -5,10 +5,10 @@ import io.github.nexalloy.SkipTest
 import io.github.nexalloy.morphe.AccessFlags
 import io.github.nexalloy.morphe.Fingerprint
 import io.github.nexalloy.morphe.InstructionLocation.MatchAfterImmediately
+import io.github.nexalloy.morphe.InstructionLocation.MatchAfterLast
 import io.github.nexalloy.morphe.InstructionLocation.MatchAfterWithin
 import io.github.nexalloy.morphe.Opcode
 import io.github.nexalloy.morphe.ResourceType
-import io.github.nexalloy.morphe.StrictQuery
 import io.github.nexalloy.morphe.StringComparisonType
 import io.github.nexalloy.morphe.checkCast
 import io.github.nexalloy.morphe.fieldAccess
@@ -18,17 +18,161 @@ import io.github.nexalloy.morphe.findMethodListDirect
 import io.github.nexalloy.morphe.methodCall
 import io.github.nexalloy.morphe.opcode
 import io.github.nexalloy.morphe.resourceLiteral
+import io.github.nexalloy.morphe.shared.layout.comments.InformationButtonFingerprint
 import io.github.nexalloy.morphe.string
 import io.github.nexalloy.morphe.youtube.video.speed.custom.TapAndHoldSpeedFingerprint
 import java.lang.reflect.Modifier
 import org.luckypray.dexkit.DexKitBridge
 import org.luckypray.dexkit.result.ClassData
 
+internal object HideShowMoreButtonSetViewFingerprint : Fingerprint(
+    returnType = "V",
+    filters = listOf(
+        resourceLiteral(ResourceType.ID, "link_text_start"),
+        fieldAccess(
+            opcode = Opcode.IPUT_OBJECT,
+            definingClass = "this",
+            type = "Landroid/widget/TextView;"
+        ),
+        resourceLiteral(ResourceType.ID, "expand_button_container"),
+        fieldAccess(
+            opcode = Opcode.IPUT_OBJECT,
+            definingClass = "this",
+            type = "Landroid/view/View;"
+        )
+    )
+)
+
+internal object HideShowMoreButtonGetParentViewFingerprint : Fingerprint(
+    classFingerprint = HideShowMoreButtonSetViewFingerprint,
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "Landroid/view/View;",
+    parameters = listOf()
+)
+
+internal object HideShowMoreButtonFingerprint : Fingerprint(
+    classFingerprint = HideShowMoreButtonSetViewFingerprint,
+    returnType = "V",
+    parameters = listOf("L", "Ljava/lang/Object;"),
+    filters = listOf(
+        methodCall(
+            opcode = Opcode.INVOKE_VIRTUAL,
+            smali = "Landroid/view/View;->setContentDescription(Ljava/lang/CharSequence;)V"
+        )
+    )
+)
+
+internal val showMoreTextViewField = findFieldDirect {
+    HideShowMoreButtonSetViewFingerprint.instructionMatches[1].instruction.fieldRef!!
+}
+
+internal val showMoreButtonContainerField = findFieldDirect {
+    HideShowMoreButtonSetViewFingerprint.instructionMatches[3].instruction.fieldRef!!
+}
+
+internal object YouTubeDoodlesImageViewFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "Landroid/view/View;",
+    parameters = listOf("L", "L"),
+    filters = listOf(
+        resourceLiteral(ResourceType.ID, "youtube_logo")
+    )
+)
+
+/**
+ * Shows a HaTS survey ("Which of these issues do you have?") in the bottom UI container.
+ */
+internal object HatsSurveyDisplayFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "V",
+    parameters = listOf("L"),
+    filters = listOf(
+        methodCall(
+            definingClass = "Lcom/google/android/apps/youtube/app/common/ui/bottomui/BottomUiContainer;",
+            parameters = listOf(),
+            returnType = "Lcom/google/android/apps/youtube/app/common/ui/bottomui/HatsContainer;"
+        ),
+        methodCall(
+            definingClass = "Lcom/google/android/apps/youtube/app/common/ui/bottomui/BottomUiContainer;",
+            parameters = listOf("L", "L", "L"),
+            returnType = "V"
+        )
+    )
+)
+
+internal object PanelSubheaderFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC),
+    returnType = "V",
+    filters = listOf(
+        resourceLiteral(ResourceType.ID, "panel_header"),
+        resourceLiteral(ResourceType.ID, "close_button"),
+        resourceLiteral(ResourceType.ID, "panel_subheader"),
+        methodCall(
+            opcode = Opcode.INVOKE_VIRTUAL,
+            name = "removeAllViews",
+            location = MatchAfterLast()
+        ),
+        methodCall(
+            opcode = Opcode.INVOKE_VIRTUAL,
+            name = "setVisibility"
+        )
+    )
+)
+
+@SkipTest
+internal object JewelsButtonContainerFingerprint : Fingerprint(
+    returnType = "Landroid/view/ViewGroup;",
+    parameters = listOf(),
+    filters = listOf(
+        resourceLiteral(ResourceType.ID, "jewels_button_container"),
+        methodCall(
+            opcode = Opcode.INVOKE_VIRTUAL,
+            name = "findViewById"
+        ),
+        opcode(Opcode.MOVE_RESULT_OBJECT, location = MatchAfterImmediately())
+    )
+)
+
+internal val jewelsButtonContainerMethods = findMethodListDirect {
+    JewelsButtonContainerFingerprint.matchAll().map { it.method }
+}
+
+internal object EngagementPanelHeaderButtonFingerprint : Fingerprint(
+    classFingerprint = InformationButtonFingerprint,
+    returnType = "V",
+    parameters = listOf("Landroid/widget/ImageView;", "L"),
+    filters = listOf(
+        methodCall(
+            smali = $$"Landroid/widget/ImageView;->setOnClickListener(Landroid/view/View$OnClickListener;)V"
+        ),
+        // Icon type to drawable resource.
+        methodCall(
+            returnType = "I",
+            parameters = listOf("L")
+        ),
+        methodCall(
+            smali = "Landroid/widget/ImageView;->setImageResource(I)V",
+            location = MatchAfterWithin(5)
+        )
+    )
+)
+
+// The icon resolver is an interface. Only hook its implementations in the header button binder.
+internal val engagementPanelIconResources = findMethodListDirect {
+    val resolver = EngagementPanelHeaderButtonFingerprint.instructionMatches[1].instruction.methodRef!!
+    Fingerprint(
+        interfaces = listOf(resolver.declaredClass!!.descriptor),
+        name = resolver.name,
+        parameters = listOf(resolver.paramTypes.single().descriptor),
+        returnType = "I"
+    ).matchAll().map { it.method }.filterNot { Modifier.isAbstract(it.modifiers) }
+        .also { check(it.isNotEmpty()) }
+}
+
 /**
  * Starts the live chat of a live chat renderer with the reload continuation data
  * of its first continuation. The match at index 2 is the read of the reload continuation data.
  */
-@StrictQuery
 internal object LiveChatControllerStartFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL, AccessFlags.DECLARED_SYNCHRONIZED),
     returnType = "V",
@@ -146,7 +290,6 @@ val bottomSheetMenuItemTextFingerprint = findMethodDirect {
 }
 
 // NexAlloy: The text color resource is shared; validate the complete text binding sequence.
-@StrictQuery
 internal object ContextualMenuItemBuilderFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL, AccessFlags.SYNTHETIC),
     returnType = "V",
@@ -312,7 +455,7 @@ val tapAndHoldRunnableOwnerField = findFieldDirect {
         .take(match.instructionMatches[0].index)
         .last {
             it.opcode == Opcode.IGET_OBJECT.ordinal &&
-                    it.fieldRef!!.declaredClass!!.descriptor == runnableType
+                    it.fieldRef!!.declaredClass.descriptor == runnableType
         }.fieldRef!!
 }
 
@@ -322,7 +465,7 @@ val tapAndHoldAlreadySpeedingUpField = findFieldDirect {
 
 internal object TapAndHoldEndFingerprint : Fingerprint(
     definingClass = {
-        TapAndHoldSpeedFingerprint.instructionMatches[6].instruction.fieldRef!!.type!!.descriptor
+        TapAndHoldSpeedFingerprint.instructionMatches[6].instruction.fieldRef!!.type.descriptor
     },
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
     returnType = "V",
@@ -407,7 +550,6 @@ internal object MetadataHighlightsColumnMeasureFingerprint : Fingerprint(
  * Replaces the placeholder of a conditional menu item, such as the download item, with the items
  * it resolves to, once they are loaded in the background.
  */
-@StrictQuery
 internal object ConditionalMenuItemResolvedFingerprint : Fingerprint(
     returnType = "V",
     parameters = listOf("Ljava/lang/Object;"),
@@ -499,7 +641,6 @@ internal object AddTimelineMarkersFingerprint : Fingerprint(
  * at the top of the search results (server A/B test).
  * The last two matches add the chip cloud to the container of the item.
  */
-@StrictQuery
 internal object ChipCloudPresenterBindFingerprint : Fingerprint(
     returnType = "V",
     parameters = listOf("L", "Ljava/lang/Object;"),

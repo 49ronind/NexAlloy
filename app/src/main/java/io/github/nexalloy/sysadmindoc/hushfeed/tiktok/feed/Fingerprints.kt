@@ -3,7 +3,6 @@ package io.github.nexalloy.sysadmindoc.hushfeed.tiktok.feed
 import io.github.nexalloy.morphe.AccessFlags
 import io.github.nexalloy.morphe.Fingerprint
 import io.github.nexalloy.morphe.Opcode
-import io.github.nexalloy.morphe.StrictQuery
 import io.github.nexalloy.morphe.checkCast
 import io.github.nexalloy.morphe.fieldAccess
 import io.github.nexalloy.morphe.findMethodListDirect
@@ -31,7 +30,6 @@ object MainFeedResponseFingerprint : Fingerprint(
     },
 )
 
-@StrictQuery
 object FeedApiFetchFingerprint : Fingerprint(
     definingClass = "Lcom/ss/android/ugc/aweme/feed/api/FeedApi;",
     returnType = FEED_ITEM_LIST_DESC,
@@ -146,7 +144,6 @@ object SearchResultRequestIdFingerprint : Fingerprint(
     parameters = listOf("Ljava/lang/String;"),
 )
 
-@StrictQuery
 object TouchPointPendantParserFingerprint : Fingerprint(
     returnType = "V",
     parameters = listOf("Ljava/util/HashMap;", "Ljava/util/List;", "Z"),
@@ -155,7 +152,6 @@ object TouchPointPendantParserFingerprint : Fingerprint(
     ),
 )
 
-@StrictQuery
 object ProfileRewardsIconBinderFingerprint : Fingerprint(
     returnType = "Ljava/lang/Object;",
     filters = listOf(
@@ -189,7 +185,6 @@ object TakoTopIconCreateFingerprint : Fingerprint(
     parameters = emptyList(),
 )
 
-@StrictQuery
 object TakoAskBarBindFingerprint : Fingerprint(
     definingClass = "Lcom/ss/android/ugc/aweme/tako/detail/keyframe/ui/TakoDetailKeyFrameBottomAssemAssem;",
     returnType = "V",
