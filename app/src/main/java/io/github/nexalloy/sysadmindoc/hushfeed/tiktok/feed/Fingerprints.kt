@@ -7,6 +7,7 @@ import io.github.nexalloy.morphe.checkCast
 import io.github.nexalloy.morphe.fieldAccess
 import io.github.nexalloy.morphe.findMethodListDirect
 import io.github.nexalloy.morphe.methodCall
+import org.luckypray.dexkit.DexAccessFlags
 import org.luckypray.dexkit.query.enums.StringMatchType
 
 private const val AWEME_DESC = "Lcom/ss/android/ugc/aweme/feed/model/Aweme;"
@@ -243,4 +244,76 @@ object TakoCommentTopBarCanShowFingerprint : Fingerprint(
     custom = {
         paramCount(5)
     },
+)
+
+// HushFeed #713: "Share with" bar under feed videos (QuickShareButtonTrigger mount question).
+private const val BASE_CELL_TRIGGER_CLASS =
+    "com.ss.android.ugc.feed.platform.cell.BaseCellTriggerComponent"
+private const val QUICK_SHARE_TRIGGER_CLASS =
+    "com.ss.android.ugc.aweme.internalshare.impl.feedquickshare.QuickShareButtonTrigger"
+private const val VIDEO_ITEM_PARAMS_CLASS =
+    "com.ss.android.ugc.aweme.feed.model.VideoItemParams"
+
+val quickShareBarMountMethods = findMethodListDirect {
+    val questionName = findMethod {
+        matcher {
+            declaredClass(BASE_CELL_TRIGGER_CLASS)
+            returnType = "boolean"
+            paramTypes(listOf(VIDEO_ITEM_PARAMS_CLASS))
+        }
+    }.filter { (it.accessFlags and DexAccessFlags.ABSTRACT) != 0 }
+        .singleOrNull()
+        ?.name
+        ?: return@findMethodListDirect emptyList()
+
+    findMethod {
+        matcher {
+            declaredClass(QUICK_SHARE_TRIGGER_CLASS)
+            name = questionName
+            returnType = "boolean"
+            paramTypes(listOf(VIDEO_ITEM_PARAMS_CLASS))
+        }
+    }.filter { (it.accessFlags and DexAccessFlags.ABSTRACT) == 0 }
+        .singleOrNull()
+        ?.let(::listOf)
+        .orEmpty()
+}
+
+// HushFeed #695: Promote offers on your own videos (CommercePromoteService).
+private const val COMMERCE_PROMOTE_SERVICE_DESC =
+    "Lcom/ss/android/ugc/aweme/commercialize/promote/service/CommercePromoteService;"
+
+object PromoteBannerCheckFingerprint : Fingerprint(
+    definingClass = COMMERCE_PROMOTE_SERVICE_DESC,
+    returnType = "Z",
+    parameters = listOf(AWEME_DESC, "Ljava/lang/Boolean;", "Ljava/lang/String;", "Ljava/lang/String;"),
+    strings = listOf("bottom_banner", "no_entrance"),
+)
+
+object PromoteButtonCheckFingerprint : Fingerprint(
+    definingClass = COMMERCE_PROMOTE_SERVICE_DESC,
+    returnType = "Z",
+    parameters = listOf(AWEME_DESC, "Ljava/lang/String;", "Ljava/lang/String;"),
+    strings = listOf("bottom_button", "no_entrance"),
+)
+
+object PromotePostPushFingerprint : Fingerprint(
+    definingClass = COMMERCE_PROMOTE_SERVICE_DESC,
+    returnType = "Z",
+    parameters = listOf("L", AWEME_DESC, "Ljava/lang/String;"),
+    strings = listOf("promote_post_push_list"),
+)
+
+// HushFeed #647: "+ Add college" pill on your own profile header.
+object ProfileAddSchoolViewFingerprint : Fingerprint(
+    definingClass = "Lcom/ss/android/ugc/profile/platform/business/header/business/bio/business/school/ProfileHeaderAddSchoolComponent;",
+    returnType = "Landroid/view/View;",
+    parameters = listOf("Lcom/ss/android/ugc/profile/platform/base/data/ProfileComponentUIConfig;"),
+)
+
+// HushFeed #697: TikTok Minis rich icon card in your profile menu.
+object ProfileMinisCardViewFingerprint : Fingerprint(
+    definingClass = "Lcom/ss/android/ugc/profile/business/profile/menu/business/content/minis/ContentCellRichCardUIComponent;",
+    returnType = "Landroid/view/View;",
+    parameters = listOf("Lcom/ss/android/ugc/profile/platform/base/data/ProfileComponentUIConfig;"),
 )

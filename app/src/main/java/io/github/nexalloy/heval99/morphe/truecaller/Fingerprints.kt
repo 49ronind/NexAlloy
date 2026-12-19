@@ -1,9 +1,12 @@
 package io.github.nexalloy.heval99.morphe.truecaller
 
+import io.github.nexalloy.morphe.Opcode
+import io.github.nexalloy.morphe.findFieldListDirect
 import io.github.nexalloy.morphe.findMethodDirect
 import io.github.nexalloy.morphe.findMethodListDirect
 import org.luckypray.dexkit.DexAccessFlags
 import org.luckypray.dexkit.query.enums.StringMatchType
+import org.luckypray.dexkit.result.FieldData
 import org.luckypray.dexkit.result.MethodData
 
 internal const val PREMIUM_TIER_CLASS = "com.truecaller.premium.data.tier.PremiumTierType"
@@ -34,6 +37,8 @@ internal const val CONTACT_SURVEY_ENTITY_CLASS =
 internal const val SURVEY_CONFIG_CLASS = "com.truecaller.surveys.data.domain.SurveyConfig"
 internal const val UPDATE_TRIGGER_CLASS = "com.truecaller.inappupdate.UpdateTrigger"
 internal const val FORCED_UPDATE_TYPE_CLASS = "com.truecaller.forcedupdate.UpdateType"
+internal const val BOTTOM_BAR_BUTTON_TYPE_CLASS = "com.truecaller.bottombar.BottomBarButtonType"
+internal const val FAMILY_MEMBER_ROLE_CLASS = "com.truecaller.familyprotect.api.model.Family\$MemberRole"
 
 private val PRIMITIVE_TYPES = setOf(
     "boolean", "byte", "char", "short", "int", "long", "float", "double", "void"
@@ -550,4 +555,114 @@ val forcedUpdateTypeMethod = findMethodDirect {
             addUsingString("forcedUpdate_appVersion", StringMatchType.Contains)
         }
     }.single()
+}
+
+// =============================================================================
+// 5. Age Signals Error Pass, You Tab & LinkedIn Promo
+// =============================================================================
+
+private fun org.luckypray.dexkit.DexKitBridge.findAgeSignalsErrorPassTarget(): Pair<MethodData, FieldData>? {
+    val checkerClass = findMethod {
+        matcher {
+            addUsingString("PLAY_STORE_NOT_FOUND", StringMatchType.Equals)
+            addUsingString("PLAY_STORE_VERSION_OUTDATED", StringMatchType.Equals)
+            addUsingString("APP_NOT_OWNED", StringMatchType.Equals)
+            addUsingString("SDK_VERSION_OUTDATED", StringMatchType.Equals)
+        }
+    }.firstOrNull()?.declaredClassName ?: return null
+
+    val mapper = findMethod {
+        matcher {
+            declaredClass(checkerClass)
+            accessFlags(DexAccessFlags.PUBLIC or DexAccessFlags.FINAL)
+            paramTypes(listOf("int"))
+            addUsingString("US", StringMatchType.Equals)
+            addUsingString("BR", StringMatchType.Equals)
+        }
+    }.singleOrNull { !it.returnTypeName.startsWith("java.") && it.returnTypeName !in PRIMITIVE_TYPES }
+        ?: return null
+
+    val insns = mapper.instructions
+    val switchIndex = insns.indexOfFirst { Opcode.fromInt(it.opcode) == Opcode.PACKED_SWITCH }
+    if (switchIndex < 0) return null
+    val passIns = insns.getOrNull(switchIndex + 1) ?: return null
+    val retIns = insns.getOrNull(switchIndex + 2) ?: return null
+    if (Opcode.fromInt(passIns.opcode) != Opcode.SGET_OBJECT ||
+        Opcode.fromInt(retIns.opcode) != Opcode.RETURN_OBJECT
+    ) {
+        return null
+    }
+    val passField = passIns.fieldRef ?: return null
+    if (passField.typeName != passField.className) return null
+    return mapper to passField
+}
+
+val ageSignalsErrorMapperMethods = findMethodListDirect {
+    findAgeSignalsErrorPassTarget()?.first?.let(::listOf).orEmpty()
+}
+
+val ageSignalsPassSingletonFields = findFieldListDirect {
+    findAgeSignalsErrorPassTarget()?.second?.let(::listOf).orEmpty()
+}
+
+val hideYouTabSwitchMethods = findMethodListDirect {
+    val tabListParams = listOf("boolean", FAMILY_MEMBER_ROLE_CLASS, "int", "int", "int", "boolean")
+    val builders = findMethod {
+        matcher {
+            returnType = "void"
+            paramTypes(listOf("android.util.SparseIntArray"))
+        }
+    }.filter { method ->
+        val insns = method.instructions
+        val hasCalls = insns.any {
+            Opcode.fromInt(it.opcode) == Opcode.SGET_OBJECT &&
+                it.fieldRef?.className == BOTTOM_BAR_BUTTON_TYPE_CLASS &&
+                it.fieldRef?.name == "CALLS"
+        }
+        val hasMessages = insns.any {
+            Opcode.fromInt(it.opcode) == Opcode.SGET_OBJECT &&
+                it.fieldRef?.className == BOTTOM_BAR_BUTTON_TYPE_CLASS &&
+                it.fieldRef?.name == "MESSAGES"
+        }
+        hasCalls && hasMessages
+    }
+    val listCall = builders.flatMap { it.invokes }
+        .filter { it.returnTypeName == "java.util.List" && it.paramTypeNames == tabListParams }
+        .distinctBy { it.descriptor }
+        .singleOrNull()
+        ?: return@findMethodListDirect emptyList()
+
+    val assembler = listCall.declaredClass ?: return@findMethodListDirect emptyList()
+    assembler.methods.filter { method ->
+        if (!method.isConcreteInstance() || method.name == "<init>" || method.name == "<clinit>") {
+            return@filter false
+        }
+        if (method.returnTypeName != "boolean" || method.paramCount != 0) return@filter false
+        val interfaceCalls = method.instructions
+            .filter {
+                val op = Opcode.fromInt(it.opcode)
+                op == Opcode.INVOKE_INTERFACE || op == Opcode.INVOKE_INTERFACE_RANGE
+            }
+            .mapNotNull { it.methodRef }
+        interfaceCalls.any { it.className == "kotlin.Lazy" && it.name == "getValue" } &&
+            interfaceCalls.any {
+                it.className != "kotlin.Lazy" && it.returnTypeName == "boolean" && it.paramCount == 0
+            }
+    }.singleOrNull()?.let(::listOf).orEmpty()
+}
+
+val linkedInPromoStateConstructors = findMethodListDirect {
+    val stateClass = findMethod {
+        matcher {
+            returnType = "java.lang.String"
+            paramCount = 0
+            addUsingString("LinkedInStickyPromoViewState(", StringMatchType.StartsWith)
+        }
+    }.singleOrNull()?.declaredClass ?: return@findMethodListDirect emptyList()
+
+    stateClass.methods.filter { it.name == "<init>" }
+        .singleOrNull()
+        ?.takeIf { it.paramTypeNames == listOf("boolean") }
+        ?.let(::listOf)
+        .orEmpty()
 }

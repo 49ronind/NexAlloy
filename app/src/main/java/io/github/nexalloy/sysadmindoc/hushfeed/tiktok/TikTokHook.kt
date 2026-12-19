@@ -3,7 +3,11 @@ package io.github.nexalloy.sysadmindoc.hushfeed.tiktok
 import io.github.nexalloy.Patch
 import io.github.nexalloy.sysadmindoc.hushfeed.tiktok.download.WatermarkFreeDownloads
 import io.github.nexalloy.sysadmindoc.hushfeed.tiktok.feed.FeedAdFilter
+import io.github.nexalloy.sysadmindoc.hushfeed.tiktok.feed.HideAddCollegePill
 import io.github.nexalloy.sysadmindoc.hushfeed.tiktok.feed.HideLiveVideos
+import io.github.nexalloy.sysadmindoc.hushfeed.tiktok.feed.HideProfileMinisCard
+import io.github.nexalloy.sysadmindoc.hushfeed.tiktok.feed.HidePromoteOffers
+import io.github.nexalloy.sysadmindoc.hushfeed.tiktok.feed.HideQuickShareBar
 import io.github.nexalloy.sysadmindoc.hushfeed.tiktok.feed.HideShopVideos
 import io.github.nexalloy.sysadmindoc.hushfeed.tiktok.feed.HideStories
 import io.github.nexalloy.sysadmindoc.hushfeed.tiktok.feed.HideTakoAi
@@ -54,6 +58,10 @@ val TikTokPatches: Array<Patch> = arrayOf(
     HideShopVideos,
     HideStories,
     HideTakoAi,
+    HideQuickShareBar,
+    HidePromoteOffers,
+    HideAddCollegePill,
+    HideProfileMinisCard,
     StopVideoLooping,
     PlayOriginalAudio,
     PlaySdr,

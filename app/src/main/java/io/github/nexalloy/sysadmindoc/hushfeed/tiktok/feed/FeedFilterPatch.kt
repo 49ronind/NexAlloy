@@ -575,3 +575,69 @@ val HideTakoAi = patch(
         }
     }
 }
+
+val HideQuickShareBar = patch(
+    name = "Hide Share with bar",
+    description = "Hides the 'Share with' friends bar under feed videos while keeping the rail share button (HushFeed #713).",
+    use = false,
+) {
+    runCatching {
+        ::quickShareBarMountMethods.dexMethodList.forEach { method ->
+            runCatching {
+                method.hookMethod {
+                    before { param ->
+                        param.result = false
+                    }
+                }
+            }
+        }
+    }
+}
+
+val HidePromoteOffers = patch(
+    name = "Hide Promote offers",
+    description = "Hides Promote banners, Promote buttons, and post-upload Promote prompts on your own videos (HushFeed #695).",
+    use = false,
+) {
+    listOf(
+        PromoteBannerCheckFingerprint,
+        PromoteButtonCheckFingerprint,
+        PromotePostPushFingerprint,
+    ).forEach { fp ->
+        runCatching {
+            fp.hookMethod {
+                before { param ->
+                    param.result = false
+                }
+            }
+        }
+    }
+}
+
+val HideAddCollegePill = patch(
+    name = "Hide Add college pill",
+    description = "Hides the '+ Add college' pill under the bio on your own profile (HushFeed #647).",
+    use = false,
+) {
+    runCatching {
+        ProfileAddSchoolViewFingerprint.hookMethod {
+            after { param ->
+                (param.result as? View)?.visibility = View.GONE
+            }
+        }
+    }
+}
+
+val HideProfileMinisCard = patch(
+    name = "Hide profile Minis card",
+    description = "Hides the TikTok Minis rich icon card at the bottom of your profile menu (HushFeed #697).",
+    use = false,
+) {
+    runCatching {
+        ProfileMinisCardViewFingerprint.hookMethod {
+            before { param ->
+                param.result = null
+            }
+        }
+    }
+}

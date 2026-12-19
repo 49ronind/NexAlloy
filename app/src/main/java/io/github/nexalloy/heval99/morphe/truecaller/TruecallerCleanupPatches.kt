@@ -93,6 +93,61 @@ val DisableUpdatePrompts = patch(
     }
 }
 
+val PassAgeVerificationErrors = patch(
+    name = "Pass Age Verification Errors",
+    description = "Lets sign-up continue when Google Play Age Signals cannot answer (error codes pass like outside US/BR; real age answers remain unchanged).",
+) {
+    runCatching {
+        val passField = ::ageSignalsPassSingletonFields.fieldList.singleOrNull() ?: return@runCatching
+        passField.isAccessible = true
+        val passValue = passField.get(null) ?: return@runCatching
+        ::ageSignalsErrorMapperMethods.dexMethodList.forEach { method ->
+            runCatching { method.hookMethod(XC_MethodReplacement.returnConstant(passValue)) }
+        }
+    }
+}
+
+val ReturnToCallLog = patch(
+    name = "Return to Call Log After Calls",
+    description = "Stops the contact details screen from opening automatically after outgoing calls placed in Truecaller (#232).",
+    use = false,
+) {
+    TruecallerRuntimeState.featureToggleOverrides["showDVPostInAppCall_53449"] = false
+    TruecallerRuntimeState.featureToggleOverrides["showDVPostPSTNCallFromACS_56352"] = false
+}
+
+val HideYouTab = patch(
+    name = "Hide You Tab",
+    description = "Hides the bottom-bar You tab and restores the profile button in the search bar (#252).",
+    use = false,
+) {
+    runCatching {
+        ::hideYouTabSwitchMethods.dexMethodList.forEach { method ->
+            runCatching { method.hookMethod(XC_MethodReplacement.returnConstant(false)) }
+        }
+    }
+}
+
+val HideLinkedInVerify = patch(
+    name = "Hide Verify on LinkedIn",
+    description = "Hides the sticky 'Verify on LinkedIn' promo card on your profile (#252).",
+    use = false,
+) {
+    runCatching {
+        ::linkedInPromoStateConstructors.dexMethodList.forEach { method ->
+            runCatching {
+                method.hookMethod {
+                    before { param ->
+                        if (param.args.isNotEmpty()) {
+                            param.args[0] = false
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 val ApplySharedOverrides = patch(
     name = "",
     description = "Internal runner for Truecaller feature toggle resolvers and privacy/telemetry SharedPreferences overrides.",
