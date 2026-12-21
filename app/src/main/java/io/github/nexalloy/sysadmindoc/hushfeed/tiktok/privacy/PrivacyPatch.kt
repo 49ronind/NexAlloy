@@ -261,13 +261,17 @@ val HideCaptchaPopups = patch(
         }
     }
     runCatching {
+        val liveDismissName = runCatching { ::liveHostCaptchaDismissMethod.dexMethod.name }.getOrNull()
         LiveHostCaptchaPopupFingerprint.hookMethod {
             before { param ->
                 val activity = param.args.getOrNull(0) as? Activity
                 val riskInfo = param.args.getOrNull(1) as? String
                 if (!CaptchaSafetyGate.shouldHide(activity, riskInfo)) return@before
                 val callback = param.args.getOrNull(2)
-                runCatching { callback?.callMethodOrNull("LIZJ") }
+                if (callback != null) {
+                    if (liveDismissName == null) return@before
+                    runCatching { callback.callMethodOrNull(liveDismissName) }
+                }
                 param.result = null
             }
         }

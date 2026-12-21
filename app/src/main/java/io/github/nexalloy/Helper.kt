@@ -119,6 +119,30 @@ inline fun scopedHook(
 }
 
 class ScopedHook(private val onExit: IHookCallback? = null) : XC_MethodHook() {
+    private class Frame(val param: MethodHookParam, var innerDepth: Int = 0)
+
+    private val frames: ThreadLocal<ArrayDeque<Frame>> = ThreadLocal()
+    val outerParam: ThreadLocal<MethodHookParam> = ThreadLocal<MethodHookParam>()
+    val innerDepth: ThreadLocal<Int> = ThreadLocal.withInitial { 0 }
+
+    @PublishedApi
+    internal fun pushInnerFrame(): ScopedHookParam? {
+        val frame = frames.get()?.lastOrNull() ?: return null
+        val depth = frame.innerDepth
+        frame.innerDepth = depth + 1
+        innerDepth.set(depth + 1)
+        return ScopedHookParam(frame.param, depth)
+    }
+
+    @PublishedApi
+    internal fun popInnerFrame(): ScopedHookParam? {
+        val frame = frames.get()?.lastOrNull() ?: return null
+        val depth = (frame.innerDepth - 1).coerceAtLeast(0)
+        frame.innerDepth = depth
+        innerDepth.set(depth)
+        return ScopedHookParam(frame.param, depth)
+    }
+
     inline fun hookInnerMethod(
         hookMethod: Member,
         crossinline before: IScopedHookCallback,
@@ -126,37 +150,38 @@ class ScopedHook(private val onExit: IHookCallback? = null) : XC_MethodHook() {
     ) {
         hookMethod.hookMethod {
             before {
-                val outerParam = outerParam.get() ?: return@before
-                val depth = innerDepth.get() ?: 0
-                innerDepth.set(depth + 1)
-                before(ScopedHookParam(outerParam, depth), it)
+                val scoped = pushInnerFrame() ?: return@before
+                before(scoped, it)
             }
 
             after {
-                val outerParam = outerParam.get() ?: return@after
-                val depth = ((innerDepth.get() ?: 0) - 1).coerceAtLeast(0)
-                innerDepth.set(depth)
-                try {
-                    after(ScopedHookParam(outerParam, depth), it)
-                } finally {
-                    if (depth == 0) innerDepth.remove()
-                }
+                val scoped = popInnerFrame() ?: return@after
+                after(scoped, it)
             }
-
         }
     }
 
-    val outerParam: ThreadLocal<MethodHookParam> = ThreadLocal<MethodHookParam>()
-    val innerDepth: ThreadLocal<Int> = ThreadLocal.withInitial { 0 }
-
     override fun beforeHookedMethod(param: MethodHookParam) {
+        val stack = frames.get() ?: ArrayDeque<Frame>().also { frames.set(it) }
+        stack.addLast(Frame(param))
         outerParam.set(param)
         innerDepth.set(0)
     }
 
     override fun afterHookedMethod(param: MethodHookParam) {
-        outerParam.remove()
-        innerDepth.remove()
+        val stack = frames.get()
+        if (stack != null && stack.isNotEmpty()) {
+            stack.removeLast()
+        }
+        val parent = stack?.lastOrNull()
+        if (parent == null) {
+            frames.remove()
+            outerParam.remove()
+            innerDepth.remove()
+        } else {
+            outerParam.set(parent.param)
+            innerDepth.set(parent.innerDepth)
+        }
         onExit?.invoke(param)
     }
 }

@@ -68,9 +68,19 @@ val PlayOriginalAudio = patch(
         }
     }
     runCatching {
-        AudioLanguageSwitchFingerprint.hookMethod {
-            before { param ->
-                param.result = null
+        val holderField = runCatching { ::audioLanguageHolderField.field.apply { isAccessible = true } }.getOrNull()
+        val originalField = runCatching { ::audioLanguageOriginalField.field.apply { isAccessible = true } }.getOrNull()
+        if (holderField != null && originalField != null) {
+            AudioLanguageSwitchFingerprint.hookMethod {
+                before { param ->
+                    val requested = param.args.getOrNull(0) as? String ?: return@before
+                    val target = param.thisObject ?: return@before
+                    val holder = runCatching { holderField.get(target) }.getOrNull() ?: return@before
+                    val original = runCatching { originalField.get(holder) as? String }.getOrNull() ?: return@before
+                    if (requested != original) {
+                        param.args[0] = original
+                    }
+                }
             }
         }
     }

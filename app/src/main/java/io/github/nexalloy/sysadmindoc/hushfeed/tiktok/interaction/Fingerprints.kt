@@ -2,7 +2,9 @@ package io.github.nexalloy.sysadmindoc.hushfeed.tiktok.interaction
 
 import io.github.nexalloy.morphe.Fingerprint
 import io.github.nexalloy.morphe.Opcode
+import io.github.nexalloy.morphe.findMethodDirect
 import io.github.nexalloy.morphe.findMethodListDirect
+import io.github.nexalloy.morphe.opcodeEnum
 import io.github.nexalloy.morphe.opcodes
 import org.luckypray.dexkit.DexAccessFlags
 import org.luckypray.dexkit.query.enums.StringMatchType
@@ -46,6 +48,40 @@ object LongPressQuickShareGateCallerFingerprint : Fingerprint(
         )
     },
 )
+
+private const val IM_SHARE_SERVICE =
+    "com.ss.android.ugc.aweme.im.sharepanel.impl.service.IMShareService"
+
+val longPressQuickShareGateMethod = findMethodDirect {
+    val callers = LongPressQuickShareGateCallerFingerprint.matchAll()
+    check(callers.size == 1) {
+        "Long press quick share: expected 1 gate caller, found ${callers.size}"
+    }
+    val caller = callers.single().method
+    val imShareExists = findClass {
+        matcher { className(IM_SHARE_SERVICE) }
+    }.isNotEmpty()
+    check(!imShareExists || caller.declaredClassName == IM_SHARE_SERVICE) {
+        "Long press quick share: caller moved to ${caller.declaredClassName} while $IM_SHARE_SERVICE exists"
+    }
+    val gate = caller.instructions
+        .filter { it.opcodeEnum == Opcode.INVOKE_STATIC || it.opcodeEnum == Opcode.INVOKE_STATIC_RANGE }
+        .mapNotNull { it.methodRef }
+        .filter { it.returnTypeName == "int" && it.paramCount == 0 }
+        .distinctBy { it.descriptor }
+        .single()
+    val refs = gate.invokes
+    val readsLazyValue = refs.any {
+        it.name == "getValue" && it.returnTypeName == "java.lang.Object" && it.paramCount == 0
+    }
+    val unwrapsInt = refs.any {
+        it.className == "java.lang.Number" && it.name == "intValue" && it.returnTypeName == "int"
+    }
+    check(readsLazyValue && unwrapsInt) {
+        "Long press quick share: ${gate.descriptor} does not read a lazy int"
+    }
+    gate
+}
 
 object CircleSearchBlockFingerprint : Fingerprint(
     name = "invoke",

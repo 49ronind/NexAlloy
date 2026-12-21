@@ -229,6 +229,20 @@ object LiveHostCaptchaPopupFingerprint : Fingerprint(
     },
 )
 
+val liveHostCaptchaDismissMethod = findMethodDirect {
+    val pop = LiveHostCaptchaPopupFingerprint()
+    val callbackType = pop.paramTypeNames[2]
+    pop.invokes
+        .filter {
+            it.className == callbackType &&
+                (it.accessFlags and DexAccessFlags.STATIC) == 0 &&
+                it.returnTypeName == "void" &&
+                it.paramCount == 0
+        }
+        .distinctBy { it.descriptor }
+        .single()
+}
+
 object BdTuringCaptchaPopupFingerprint : Fingerprint(
     definingClass = "Lcom/tts/oecverify/BdTuring;",
     name = "showVerifyDialog",

@@ -107,6 +107,8 @@ val WatermarkFreeDownloads = patch(
         CommentImageWatermarkFingerprint.hookMethod(
             scopedHook(drawBitmap) {
                 before { param ->
+                    // Never cancel drawing the caller's input photo bitmap if this overload draws both base and watermark.
+                    if (param.args.getOrNull(0) === outerParam.args.getOrNull(0)) return@before
                     param.result = null
                 }
             },

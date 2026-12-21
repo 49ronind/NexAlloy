@@ -60,9 +60,9 @@ val DisableLongPressQuickShare = patch(
     use = false,
 ) {
     runCatching {
-        LongPressQuickShareGateCallerFingerprint.hookMethod {
+        ::longPressQuickShareGateMethod.hookMethod {
             before { param ->
-                param.result = false
+                param.result = 0
             }
         }
     }

@@ -4,9 +4,13 @@ import io.github.nexalloy.morphe.AccessFlags
 import io.github.nexalloy.morphe.Fingerprint
 import io.github.nexalloy.morphe.Opcode
 import io.github.nexalloy.morphe.fieldAccess
+import io.github.nexalloy.morphe.findFieldDirect
 import io.github.nexalloy.morphe.findMethodDirect
 import io.github.nexalloy.morphe.findMethodListDirect
+import io.github.nexalloy.morphe.opcodeEnum
 import org.luckypray.dexkit.DexAccessFlags
+import org.luckypray.dexkit.result.FieldData
+import org.luckypray.dexkit.result.MethodData
 
 object VideoEngineSetLoopingFingerprint : Fingerprint(
     definingClass = "Lcom/ss/ttvideoengine/TTVideoEngine;",
@@ -57,6 +61,33 @@ object AudioLanguageSwitchFingerprint : Fingerprint(
     parameters = listOf("Ljava/lang/String;"),
     strings = listOf("Enter switchAudioLanguage, languageCode="),
 )
+
+private const val ORIGINAL_LANGUAGE_LABEL = ", mOriginalLanguageCode="
+
+private fun resolveAudioLanguageFields(switch: MethodData): Pair<FieldData, FieldData> {
+    val code = switch.instructions
+    val label = code.indexOfFirst { it.string == ORIGINAL_LANGUAGE_LABEL }
+    check(label >= 0) { "Audio language switch does not log $ORIGINAL_LANGUAGE_LABEL" }
+    val original = code.drop(label + 1).firstNotNullOfOrNull { insn ->
+        if (insn.opcodeEnum != Opcode.IGET_OBJECT) null
+        else insn.fieldRef?.takeIf { it.typeName == "java.lang.String" }
+    } ?: error("Audio language switch original field not found")
+    val holder = code.mapNotNull { insn ->
+        if (insn.opcodeEnum != Opcode.IGET_OBJECT) null
+        else insn.fieldRef?.takeIf {
+            it.className == switch.className && it.typeName == original.className
+        }
+    }.distinctBy { it.descriptor }.single()
+    return holder to original
+}
+
+val audioLanguageHolderField = findFieldDirect {
+    resolveAudioLanguageFields(AudioLanguageSwitchFingerprint()).first
+}
+
+val audioLanguageOriginalField = findFieldDirect {
+    resolveAudioLanguageFields(AudioLanguageSwitchFingerprint()).second
+}
 
 // --- Play SDR Instead of HDR (HushFeed 48.0.4) ---
 
