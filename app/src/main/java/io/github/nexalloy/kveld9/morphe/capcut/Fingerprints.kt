@@ -125,10 +125,19 @@ val businessManagerVipGateMethods = findMethodListDirect {
 // 2. Unlock Ultra HD Export
 // =============================================================================
 
-private val ULTRA_HD_FAST_CLASSES = listOf("X.BQi", "X.8wY", "X.A8R")
+private const val ULTRA_HD_BIZ_TYPE =
+    "com.vega.subscriptionapi.biz.function.ITemplateExportUltraHdBusinessFunction"
 
 val ultraHdExportGateMethods = findMethodListDirect {
-    val fast = ULTRA_HD_FAST_CLASSES.firstNotNullOfOrNull { cls ->
+    val holderClasses = findMethod {
+        matcher {
+            accessFlags(DexAccessFlags.PUBLIC or DexAccessFlags.STATIC)
+            returnType = ULTRA_HD_BIZ_TYPE
+            paramCount = 0
+        }
+    }.map { it.declaredClassName }.distinct()
+
+    val anchored = holderClasses.flatMap { cls ->
         findMethod {
             matcher {
                 declaredClass(cls)
@@ -139,10 +148,11 @@ val ultraHdExportGateMethods = findMethodListDirect {
         }.filter {
             it.references("ITemplateExportUltraHdBusinessFunction") ||
                 it.references("LvOneClickExportUltraHdConfigs")
-        }.takeIf { it.isNotEmpty() }
-    }
-    if (fast != null) {
-        fast
+        }
+    }.distinctBy { it.descriptor }
+
+    if (anchored.isNotEmpty()) {
+        anchored
     } else {
         val byUltraHd = findMethod {
             matcher {
@@ -181,15 +191,17 @@ private const val WATERMARK_SCENE_PARAMS_CLASS = "com.vega.subscriptionapi.biz.f
 
 private enum class CapCutLayout { V203, V205, V206 }
 
-private fun detectCapCutLayout(candidates: List<MethodData>): CapCutLayout = when {
+private fun detectCapCutLayout(candidates: List<MethodData>): CapCutLayout? = when {
     candidates.any { it.name == "F4" && it.paramTypeNames == listOf(WATERMARK_SCENE_PARAMS_CLASS) } ->
         CapCutLayout.V206
     candidates.any { it.name == "D4" && it.paramTypeNames == listOf(WATERMARK_SCENE_PARAMS_CLASS) } ->
         CapCutLayout.V205
-    else -> CapCutLayout.V203
+    candidates.any { it.name == "C4" && it.paramTypeNames == listOf(WATERMARK_SCENE_PARAMS_CLASS) } ->
+        CapCutLayout.V203
+    else -> null
 }
 
-private fun DexKitBridge.detectCapCutLayout(): CapCutLayout =
+private fun DexKitBridge.detectCapCutLayout(): CapCutLayout? =
     detectCapCutLayout(
         findMethod {
             matcher {
@@ -209,7 +221,7 @@ val watermarkRemovalTrueMethods = findMethodListDirect {
             returnType = "boolean"
         }
     }
-    val layout = detectCapCutLayout(candidates)
+    val layout = detectCapCutLayout(candidates) ?: return@findMethodListDirect emptyList()
     val scenePrimary = when (layout) {
         CapCutLayout.V206 -> "F4"
         CapCutLayout.V205 -> "D4"
@@ -258,6 +270,7 @@ val watermarkDefaultFalseMethods = findMethodListDirect {
         CapCutLayout.V206 -> "D2"
         CapCutLayout.V205 -> "B2"
         CapCutLayout.V203 -> "A2"
+        null -> return@findMethodListDirect emptyList()
     }
     findMethod {
         matcher {
@@ -423,6 +436,7 @@ val networkUtilsVpnMethod = findMethodDirect {
             CapCutLayout.V206 -> "h"
             CapCutLayout.V205 -> "l"
             CapCutLayout.V203 -> "g"
+            null -> error("Unknown CapCut layout for NetworkUtils VPN fallback")
         }
         candidates.single { it.name == targetName }
     }

@@ -2,11 +2,13 @@ package io.github.nexalloy.kveld9.morphe.capcut
 
 import android.app.Activity
 import android.net.Uri
+import de.robv.android.xposed.XC_MethodHook
 import de.robv.android.xposed.XC_MethodReplacement
 import de.robv.android.xposed.XposedBridge
 import de.robv.android.xposed.XposedHelpers
 import io.github.nexalloy.callMethod
 import io.github.nexalloy.patch
+import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier
 import java.util.Collections
@@ -71,6 +73,20 @@ private fun resolveTargetUnit(classLoader: ClassLoader): Any? = runCatching {
     }?.apply { isAccessible = true }?.get(null)
 }.getOrNull()
 
+private fun passthroughIntercept(param: XC_MethodHook.MethodHookParam) {
+    val chain = param.args.getOrNull(0) ?: return
+    try {
+        val request = chain.callMethod("request")
+        param.result = chain.callMethod("proceed", request)
+    } catch (t: Throwable) {
+        param.throwable = when {
+            t is InvocationTargetException -> t.targetException ?: t
+            t is Error && t.javaClass.simpleName == "InvocationTargetError" -> t.cause ?: t
+            else -> t
+        }
+    }
+}
+
 val BypassAntiHookChecks = patch(
     name = "Bypass Anti-Hook & Cracking Checks",
     description = "Disables Godzilla hook detection, CrackingInterceptor dialogs/verdicts, PGL tamper checks, and forced update gates.",
@@ -107,11 +123,7 @@ val BypassAntiHookChecks = patch(
 
     runCatching {
         TemplateFeedCrackingInterceptFingerprint.hookMethod {
-            before { param ->
-                val chain = param.args.getOrNull(0) ?: return@before
-                val request = chain.callMethod("request")
-                param.result = chain.callMethod("proceed", request)
-            }
+            before(::passthroughIntercept)
         }
     }
 }
@@ -169,11 +181,7 @@ val BlockTelemetry = patch(
 
     runCatching {
         TempStaticsNetInterceptorFingerprint.hookMethod {
-            before { param ->
-                val chain = param.args.getOrNull(0) ?: return@before
-                val request = chain.callMethod("request")
-                param.result = chain.callMethod("proceed", request)
-            }
+            before(::passthroughIntercept)
         }
     }
 
@@ -267,11 +275,13 @@ val DisableBilling = patch(
         ::billingStartConnectionMethod.hookMethod {
             before { param ->
                 val listener = param.args.getOrNull(0)
+                val listenerCls = (param.method as? Method)?.parameterTypes?.getOrNull(0)
                 val unavailable = createBillingUnavailableResult(classLoader)
-                if (listener != null && unavailable != null) {
+                if (listener != null && listenerCls != null && listenerCls.isInstance(listener) && unavailable != null) {
                     runCatching {
-                        val callback = listener.javaClass.methods.firstOrNull {
-                            it.parameterTypes.size == 1 &&
+                        val callback = listenerCls.methods.singleOrNull {
+                            it.returnType == Void.TYPE &&
+                                it.parameterTypes.size == 1 &&
                                 it.parameterTypes[0].name == "com.android.billingclient.api.BillingResult"
                         }
                         callback?.invoke(listener, unavailable)
@@ -286,11 +296,13 @@ val DisableBilling = patch(
         ::billingQueryPurchasesMethod.hookMethod {
             before { param ->
                 val listener = param.args.getOrNull(1)
+                val listenerCls = (param.method as? Method)?.parameterTypes?.getOrNull(1)
                 val unavailable = createBillingUnavailableResult(classLoader)
-                if (listener != null && unavailable != null) {
+                if (listener != null && listenerCls != null && listenerCls.isInstance(listener) && unavailable != null) {
                     runCatching {
-                        val callback = listener.javaClass.methods.firstOrNull {
-                            it.parameterTypes.size == 2 &&
+                        val callback = listenerCls.methods.singleOrNull {
+                            it.returnType == Void.TYPE &&
+                                it.parameterTypes.size == 2 &&
                                 it.parameterTypes[0].name == "com.android.billingclient.api.BillingResult" &&
                                 List::class.java.isAssignableFrom(it.parameterTypes[1])
                         }
