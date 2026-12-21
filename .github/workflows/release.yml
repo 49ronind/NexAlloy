@@ -86,40 +86,31 @@ jobs:
         PRERELEASE=${{ needs.setup.outputs.prerelease }}
         REPO=${{ github.repository }}
 
-        LATEST_RELEASE=$(curl -s -H "Authorization: token $GH_TOKEN" \
-          "https://api.github.com/repos/${REPO}/releases?per_page=20" | \
-          jq -r '[.[] | select(.prerelease == false)] | first | .tag_name // empty')
+        RELEASES_JSON=$(curl -sfL -H "Authorization: token $GH_TOKEN" \
+          "https://api.github.com/repos/${REPO}/releases?per_page=100")
+        TAGS_JSON=$(curl -sfL -H "Authorization: token $GH_TOKEN" \
+          "https://api.github.com/repos/${REPO}/git/matching-refs/tags/v")
+
+        MAX_RELEASE_MAJOR=$(printf '%s' "$RELEASES_JSON" | jq -r '
+          [.[] | select(.prerelease == false) | .tag_name | select(test("^v[0-9]+\\.[0-9]+$")) | capture("^v(?<m>[0-9]+)\\.").m | tonumber] | max // 0')
+        MAX_TAG_MAJOR=$(printf '%s' "$TAGS_JSON" | jq -r '
+          [.[] | .ref | sub("^refs/tags/"; "") | select(test("^v[0-9]+\\.[0-9]+$")) | capture("^v(?<m>[0-9]+)\\.").m | tonumber] | max // 0')
+        MAX_MAJOR=$(( MAX_RELEASE_MAJOR > MAX_TAG_MAJOR ? MAX_RELEASE_MAJOR : MAX_TAG_MAJOR ))
 
         if [ "$PRERELEASE" = "0" ]; then
-          if [ -z "$LATEST_RELEASE" ]; then
+          if [ "$MAX_MAJOR" -eq 0 ]; then
             TAG="v1.0"
           else
-            MAJOR=$(echo "$LATEST_RELEASE" | sed 's/v\([0-9]*\)\..*/\1/')
-            TAG="v$((MAJOR + 1)).0"
+            TAG="v$((MAX_MAJOR + 1)).0"
           fi
         else
-          if [ -z "$LATEST_RELEASE" ]; then
-            LATEST_PRE=$(curl -s -H "Authorization: token $GH_TOKEN" \
-              "https://api.github.com/repos/${REPO}/releases?per_page=20" | \
-              jq -r '[.[] | select(.prerelease == true) | select(.tag_name | test("^v1\\."))] | first | .tag_name // empty')
-            if [ -z "$LATEST_PRE" ]; then
-              TAG="v1.1"
-            else
-              MINOR=$(echo "$LATEST_PRE" | sed 's/v[0-9]*\.\([0-9]*\)/\1/')
-              TAG="v1.$((MINOR + 1))"
-            fi
-          else
-            MAJOR=$(echo "$LATEST_RELEASE" | sed 's/v\([0-9]*\)\..*/\1/')
-            LATEST_PRE=$(curl -s -H "Authorization: token $GH_TOKEN" \
-              "https://api.github.com/repos/${REPO}/releases?per_page=20" | \
-              jq -r --arg major "v${MAJOR}." '[.[] | select(.prerelease == true) | select(.tag_name | startswith($major))] | first | .tag_name // empty')
-            if [ -z "$LATEST_PRE" ]; then
-              TAG="v${MAJOR}.1"
-            else
-              MINOR=$(echo "$LATEST_PRE" | sed 's/v[0-9]*\.\([0-9]*\)/\1/')
-              TAG="v${MAJOR}.$((MINOR + 1))"
-            fi
-          fi
+          BASE_MAJOR=$(( MAX_MAJOR > 0 ? MAX_MAJOR : 1 ))
+          MAX_PRE_REL=$(printf '%s' "$RELEASES_JSON" | jq -r --arg p "v${BASE_MAJOR}." '
+            [.[] | select(.prerelease == true) | .tag_name | select(startswith($p)) | select(test("^v[0-9]+\\.[0-9]+$")) | capture("\\.(?<n>[0-9]+)$").n | tonumber] | max // 0')
+          MAX_PRE_TAG=$(printf '%s' "$TAGS_JSON" | jq -r --arg p "v${BASE_MAJOR}." '
+            [.[] | .ref | sub("^refs/tags/"; "") | select(startswith($p)) | select(test("^v[0-9]+\\.[0-9]+$")) | capture("\\.(?<n>[0-9]+)$").n | tonumber] | max // 0')
+          MAX_PRE=$(( MAX_PRE_REL > MAX_PRE_TAG ? MAX_PRE_REL : MAX_PRE_TAG ))
+          TAG="v${BASE_MAJOR}.$((MAX_PRE + 1))"
         fi
 
         echo "tag=$TAG" >> $GITHUB_OUTPUT
@@ -181,6 +172,7 @@ jobs:
       uses: softprops/action-gh-release@v2.6.2
       with:
         tag_name: ${{ steps.tag.outputs.tag }}
+        target_commitish: ${{ github.sha }}
         name: NexAlloy ${{ steps.tag.outputs.tag }}
         body: ${{ steps.body.outputs.body }}
         prerelease: ${{ needs.setup.outputs.prerelease == '1' }}
