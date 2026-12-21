@@ -39,6 +39,11 @@ internal const val UPDATE_TRIGGER_CLASS = "com.truecaller.inappupdate.UpdateTrig
 internal const val FORCED_UPDATE_TYPE_CLASS = "com.truecaller.forcedupdate.UpdateType"
 internal const val BOTTOM_BAR_BUTTON_TYPE_CLASS = "com.truecaller.bottombar.BottomBarButtonType"
 internal const val FAMILY_MEMBER_ROLE_CLASS = "com.truecaller.familyprotect.api.model.Family\$MemberRole"
+internal const val INPUT_USER_TYPING_KIND_CLASS =
+    "com.truecaller.api.services.messenger.v1.models.input.InputUserTypingKind"
+internal const val INPUT_REPORT_TYPE_CLASS =
+    "com.truecaller.api.services.messenger.v1.models.input.InputReportType"
+internal const val SEND_RESULT_CLASS = "com.truecaller.messaging.transport.im.SendResult"
 
 private val PRIMITIVE_TYPES = setOf(
     "boolean", "byte", "char", "short", "int", "long", "float", "double", "void"
@@ -665,4 +670,53 @@ val linkedInPromoStateConstructors = findMethodListDirect {
         ?.takeIf { it.paramTypeNames == listOf("boolean") }
         ?.let(::listOf)
         .orEmpty()
+}
+
+// =============================================================================
+// 6. Chat Privacy & Plain Caller Announcement
+// =============================================================================
+
+val typingSenderMethods = findMethodListDirect {
+    findMethod {
+        matcher {
+            returnType = "java.lang.Object"
+            paramCount = 4
+        }
+    }.filter { method ->
+        val params = method.paramTypeNames
+        method.isConcreteInstance() &&
+            method.name != "<init>" &&
+            params[1] == "boolean" &&
+            params[2] == INPUT_USER_TYPING_KIND_CLASS &&
+            params[0] !in PRIMITIVE_TYPES &&
+            params[3] !in PRIMITIVE_TYPES
+    }.singleOrNull()?.let(::listOf).orEmpty()
+}
+
+val reportSenderMethods = findMethodListDirect {
+    findMethod {
+        matcher {
+            accessFlags(DexAccessFlags.PUBLIC or DexAccessFlags.FINAL)
+            returnType = SEND_RESULT_CLASS
+            paramTypes(listOf<String?>(INPUT_REPORT_TYPE_CLASS, "java.lang.String", "java.lang.Long", null))
+        }
+    }.filter { it.isConcreteInstance() && it.name != "<init>" }
+        .singleOrNull()?.let(::listOf).orEmpty()
+}
+
+val announceCallerIdSpeakMethods = findMethodListDirect {
+    findMethod {
+        matcher {
+            returnType = "void"
+            addUsingString("keyAnnounceCallerIdText", StringMatchType.Equals)
+            addUsingString("[CALLERID]", StringMatchType.Equals)
+        }
+    }.filter { method ->
+        method.invokes.any {
+            it.className == "android.content.Context" &&
+                it.name == "getString" &&
+                it.paramTypeNames == listOf("int", "java.lang.Object[]") &&
+                it.returnTypeName == "java.lang.String"
+        }
+    }
 }

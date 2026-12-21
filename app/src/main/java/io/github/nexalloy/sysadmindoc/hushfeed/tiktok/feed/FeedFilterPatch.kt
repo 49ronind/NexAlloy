@@ -445,11 +445,22 @@ private val FeedFilterCore = patch(
         }
     }
 
-    // Search results ads.
+    // Search results ads (parse + streamed Top delivery entries, HushFeed #745).
     runCatching {
         SearchResultRequestIdFingerprint.hookMethod {
             before { param ->
                 FeedFilterEngine.filterSearchMixFeedList(param.thisObject)
+            }
+        }
+    }
+    runCatching {
+        ::searchTopDeliveryMethods.dexMethodList.forEach { method ->
+            runCatching {
+                method.hookMethod {
+                    before { param ->
+                        FeedFilterEngine.filterSearchMixFeedList(param.args.getOrNull(0))
+                    }
+                }
             }
         }
     }
@@ -551,6 +562,17 @@ val HideTakoAi = patch(
             fp.hookMethod {
                 before { param ->
                     param.result = null
+                }
+            }
+        }
+    }
+    runCatching {
+        ::takoRightBottomOptBindMethods.dexMethodList.forEach { method ->
+            runCatching {
+                method.hookMethod {
+                    before { param ->
+                        param.result = null
+                    }
                 }
             }
         }

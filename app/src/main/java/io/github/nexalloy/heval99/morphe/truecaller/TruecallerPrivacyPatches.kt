@@ -180,3 +180,46 @@ val DisableAutoLaunch = patch(
 ) {
     TruecallerRuntimeState.featureToggleOverrides["featureAutoAppLaunchPassive"] = false
 }
+
+val HideTypingStatus = patch(
+    name = "Hide Typing Status",
+    description = "Stops outgoing Truecaller chat typing indicators while keeping messages and incoming indicators working.",
+    use = false,
+) {
+    runCatching {
+        ::typingSenderMethods.dexMethodList.forEach { method ->
+            runCatching {
+                method.hookMethod {
+                    before { param ->
+                        param.result = null
+                    }
+                }
+            }
+        }
+    }
+}
+
+val PrivateReadReceipts = patch(
+    name = "Private Read Receipts",
+    description = "Stops sending outgoing read receipts (keeping RECEIVED delivery ticks) while still showing when others read yours.",
+    use = false,
+) {
+    runCatching {
+        val sendSuccess = classLoader.loadClass(SEND_RESULT_CLASS).getField("SUCCESS").get(null)
+            ?: return@runCatching
+        val receivedKind = classLoader.loadClass(INPUT_REPORT_TYPE_CLASS).getField("RECEIVED").get(null)
+            ?: return@runCatching
+        ::reportSenderMethods.dexMethodList.forEach { method ->
+            runCatching {
+                method.hookMethod {
+                    before { param ->
+                        val kind = param.args.getOrNull(0) ?: return@before
+                        if (kind !== receivedKind) {
+                            param.result = sendSuccess
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

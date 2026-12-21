@@ -372,10 +372,15 @@ private object WebViewBridgeGuard {
 
     class BridgeState : View.OnAttachStateChangeListener {
         private val interfaces = LinkedHashMap<String, Any>()
-        private var bridgesAllowed = true
+        // Withhold native JS bridges until a trusted page is known (HushFeed 530d9952).
+        private var bridgesAllowed = false
+        private var pageKnown = false
 
         @Synchronized
         fun bridgesAllowed(): Boolean = bridgesAllowed
+
+        @Synchronized
+        fun isPageKnown(): Boolean = pageKnown
 
         @Synchronized
         fun record(name: String, obj: Any) {
@@ -384,8 +389,8 @@ private object WebViewBridgeGuard {
 
         @Synchronized
         fun setBridgesAllowed(webView: WebView, allowed: Boolean) {
+            pageKnown = true
             if (bridgesAllowed == allowed) return
-            bridgesAllowed = allowed
             internalCall.set(true)
             try {
                 for ((name, obj) in interfaces) {
@@ -395,6 +400,7 @@ private object WebViewBridgeGuard {
                         webView.removeJavascriptInterface(name)
                     }
                 }
+                bridgesAllowed = allowed
             } finally {
                 internalCall.set(false)
             }
@@ -422,15 +428,13 @@ val BrowserPrivacyGuard = patch(
                     val obj = param.args.getOrNull(0) ?: return
                     val name = param.args.getOrNull(1) as? String ?: return
                     val state = WebViewBridgeGuard.stateFor(webView)
-                    val currentUrl = runCatching { webView.url }.getOrNull()
-                    val allowed = if (currentUrl == null) {
-                        state.bridgesAllowed()
-                    } else {
-                        WebViewBridgeGuard.isTrustedAppPage(currentUrl)
+                    // getUrl() can still name the previous document after a navigation started.
+                    if (!state.isPageKnown()) {
+                        val currentUrl = runCatching { webView.url }.getOrNull()
+                        state.setBridgesAllowed(webView, WebViewBridgeGuard.isTrustedAppPage(currentUrl))
                     }
                     state.record(name, obj)
-                    state.setBridgesAllowed(webView, allowed)
-                    if (!allowed) {
+                    if (!state.bridgesAllowed()) {
                         param.result = null
                     }
                 }

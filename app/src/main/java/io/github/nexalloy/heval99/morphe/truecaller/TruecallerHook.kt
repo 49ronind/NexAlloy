@@ -19,5 +19,8 @@ val TruecallerPatches: Array<Patch> = arrayOf(
     ReturnToCallLog,
     HideYouTab,
     HideLinkedInVerify,
+    HideTypingStatus,
+    PrivateReadReceipts,
+    PlainCallerAnnouncement,
     ApplySharedOverrides,
 )

@@ -145,6 +145,37 @@ object SearchResultRequestIdFingerprint : Fingerprint(
     parameters = listOf("Ljava/lang/String;"),
 )
 
+// HushFeed #745: Top results rebuilds streamed chunks after setRequestId; re-filter at the four
+// SearchJediMixFeedFragment delivery entries that forward SearchMixFeedList to the ISearchAdMainService pass.
+private const val SEARCH_TOP_FRAGMENT_CLASS =
+    "com.ss.android.ugc.aweme.search.pages.result.topsearch.core.ui.jedi.SearchJediMixFeedFragment"
+private const val SEARCH_MIX_FEED_LIST_CLASS =
+    "com.ss.android.ugc.aweme.search.pages.result.topsearch.core.model.SearchMixFeedList"
+
+val searchTopDeliveryMethods = findMethodListDirect {
+    val fragmentMethods = findMethod {
+        matcher {
+            declaredClass(SEARCH_TOP_FRAGMENT_CLASS)
+        }
+    }
+    val adPass = fragmentMethods.singleOrNull { method ->
+        val insns = method.instructions
+        insns.any { it.fieldRef?.name == "awemeCards" } &&
+            insns.any {
+                it.classRef?.descriptor?.endsWith("/ISearchAdMainService;") == true ||
+                    it.methodRef?.className?.endsWith("ISearchAdMainService") == true ||
+                    it.fieldRef?.typeName?.endsWith("ISearchAdMainService") == true
+            }
+    } ?: return@findMethodListDirect emptyList()
+
+    fragmentMethods.filter { method ->
+        (method.accessFlags and DexAccessFlags.STATIC) == 0 &&
+            method.returnTypeName == "void" &&
+            method.paramTypeNames == listOf(SEARCH_MIX_FEED_LIST_CLASS) &&
+            method.invokes.any { it.descriptor == adPass.descriptor }
+    }
+}
+
 object TouchPointPendantParserFingerprint : Fingerprint(
     returnType = "V",
     parameters = listOf("Ljava/util/HashMap;", "Ljava/util/List;", "Z"),
@@ -222,6 +253,25 @@ object TakoRightBottomInCellEntranceBindFingerprint : Fingerprint(
     returnType = "V",
     parameters = listOf(VIDEO_ITEM_PARAMS_DESC),
 )
+
+// TikTok 48.3.2 replaced the in-cell Tako entrance with TakoRightBottomFixedEntranceOpt (Object -> VideoItemParams).
+private const val TAKO_OPT_CLASS =
+    "com.ss.android.ugc.aweme.tako.otherpage.feed.mainentrance.opt.TakoRightBottomFixedEntranceOpt"
+
+val takoRightBottomOptBindMethods = findMethodListDirect {
+    findMethod {
+        matcher {
+            declaredClass(TAKO_OPT_CLASS)
+            returnType = "void"
+            paramTypes(listOf("java.lang.Object"))
+        }
+    }.filter { method ->
+        val first = method.instructions.firstOrNull()
+        first != null &&
+            Opcode.fromInt(first.opcode) == Opcode.CHECK_CAST &&
+            first.classRef?.descriptor == VIDEO_ITEM_PARAMS_DESC
+    }
+}
 
 object TakoSearchBubbleInflateFingerprint : Fingerprint(
     definingClass = "Lcom/ss/android/ugc/aweme/search/pages/middlepage/takoentrance/ui/TakoSingleRoundButtonAssem;",

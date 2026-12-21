@@ -1,9 +1,11 @@
 package io.github.nexalloy.heval99.morphe.truecaller
 
+import android.content.Context
 import de.robv.android.xposed.XC_MethodHook
 import de.robv.android.xposed.XC_MethodReplacement
 import de.robv.android.xposed.XposedHelpers
 import io.github.nexalloy.patch
+import io.github.nexalloy.scopedHook
 
 val HidePromotions = patch(
     name = "Hide Promotions",
@@ -143,6 +145,39 @@ val HideLinkedInVerify = patch(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+val PlainCallerAnnouncement = patch(
+    name = "Plain Caller Announcement",
+    description = "Announce caller ID says \"Call from <name>\" without mentioning Truecaller.",
+    use = false,
+) {
+    runCatching {
+        val res = appContext.resources
+        val pkg = appContext.packageName
+        val brandedId = res.getIdentifier("incoming_call_announcement_prefix", "string", pkg)
+        val plainId = res.getIdentifier("VisiblePushCallerIdTitle", "string", pkg)
+        if (brandedId == 0 || plainId == 0) return@runCatching
+        val getStringMethod = XposedHelpers.findMethodExact(
+            Context::class.java,
+            "getString",
+            Int::class.javaPrimitiveType!!,
+            Array<Any>::class.java,
+        )
+        ::announceCallerIdSpeakMethods.dexMethodList.forEach { method ->
+            runCatching {
+                method.hookMethod(
+                    scopedHook(getStringMethod) {
+                        before { param ->
+                            if (param.args.getOrNull(0) == brandedId) {
+                                param.args[0] = plainId
+                            }
+                        }
+                    },
+                )
             }
         }
     }
