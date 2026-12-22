@@ -53,6 +53,24 @@ object StoryLinkSheetFingerprint : Fingerprint(
     strings = listOf("external_website_security_pop_up_window_show"),
 )
 
+object NewsLinkOpenFingerprint : Fingerprint(
+    returnType = "V",
+    parameters = listOf("Landroid/content/Context;", "Ljava/lang/String;", "L"),
+    strings = listOf("author_id", "anchor_id"),
+)
+
+object ArticleStickerOpenFingerprint : Fingerprint(
+    returnType = "V",
+    parameters = listOf("Landroid/content/Context;", "Ljava/lang/String;", "Ljava/util/Map;"),
+    strings = listOf("article_sticker_h5_page"),
+)
+
+object ChatLinkOpenFingerprint : Fingerprint(
+    returnType = "V",
+    parameters = listOf("Landroid/content/Context;", "Ljava/lang/String;", "Z"),
+    strings = listOf("openUrl: ", "need_sec_link"),
+)
+
 object SparkActivityOnCreateFingerprint : Fingerprint(
     definingClass = "Lcom/bytedance/hybrid/spark/page/SparkActivity;",
     returnType = "V",

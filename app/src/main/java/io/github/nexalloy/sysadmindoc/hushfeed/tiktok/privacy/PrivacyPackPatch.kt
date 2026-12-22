@@ -299,7 +299,7 @@ val StopSearchHistory = patch(
 
 // --- In-App Browser Privacy Guard (HushFeed BrowserPrivacyGuard) ---
 
-private object WebViewBridgeGuard {
+internal object WebViewBridgeGuard {
     private val FIRST_PARTY_DOMAINS = arrayOf(
         "tiktok.com", "tiktokv.com", "tiktokv.us", "tiktokv.eu",
         "pipopayment.com", "pipopayment.us",

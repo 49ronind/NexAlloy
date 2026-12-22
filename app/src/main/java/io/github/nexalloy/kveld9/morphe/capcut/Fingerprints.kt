@@ -99,13 +99,18 @@ val businessManagerVipGateMethods = findMethodListDirect {
     }
     buildList {
         candidates.firstOrNull {
-            it.paramCount == 0 && it.references("isAnyVIP")
+            it.paramCount == 0 && (it.references("RightLevel") || it.references("isAnyVIP"))
         }?.let(::add)
         candidates.firstOrNull {
-            it.paramCount == 0 && it.references("UserViewModel") && !it.references("isAnyVIP")
+            it.paramCount == 0 &&
+                it.references("UserViewModel") &&
+                !it.references("isAnyVIP") &&
+                !it.references("RightLevel")
         }?.let(::add)
         candidates.firstOrNull {
-            it.paramTypeNames == listOf("boolean") && it.references("UserViewModel")
+            it.paramTypeNames == listOf("boolean") &&
+                ((it.references("RightType") && it.references("RightLevel")) ||
+                    it.references("UserViewModel"))
         }?.let(::add)
         candidates.firstOrNull {
             it.paramTypeNames == listOf(BENEFIT_RESOURCE_CLASS) &&
@@ -189,9 +194,11 @@ val ultraHdExportGateMethods = findMethodListDirect {
 private const val WATERMARK_BIZ_CLASS_NAME = "com.vega.subscription.biz.function.WatermarkBusinessFunction"
 private const val WATERMARK_SCENE_PARAMS_CLASS = "com.vega.subscriptionapi.biz.function.WatermarkSceneParams"
 
-private enum class CapCutLayout { V203, V205, V206 }
+private enum class CapCutLayout { V203, V205, V206, V207 }
 
 private fun detectCapCutLayout(candidates: List<MethodData>): CapCutLayout? = when {
+    candidates.any { it.name == "G4" && it.paramTypeNames == listOf(WATERMARK_SCENE_PARAMS_CLASS) } ->
+        CapCutLayout.V207
     candidates.any { it.name == "F4" && it.paramTypeNames == listOf(WATERMARK_SCENE_PARAMS_CLASS) } ->
         CapCutLayout.V206
     candidates.any { it.name == "D4" && it.paramTypeNames == listOf(WATERMARK_SCENE_PARAMS_CLASS) } ->
@@ -223,22 +230,30 @@ val watermarkRemovalTrueMethods = findMethodListDirect {
     }
     val layout = detectCapCutLayout(candidates) ?: return@findMethodListDirect emptyList()
     val scenePrimary = when (layout) {
+        CapCutLayout.V207 -> "G4"
         CapCutLayout.V206 -> "F4"
         CapCutLayout.V205 -> "D4"
         CapCutLayout.V203 -> "C4"
     }
-    val sceneSecondary = if (layout == CapCutLayout.V206) "N0" else "P0"
+    val sceneSecondary = when (layout) {
+        CapCutLayout.V207 -> "M0"
+        CapCutLayout.V206 -> "N0"
+        CapCutLayout.V205, CapCutLayout.V203 -> "P0"
+    }
     val benefitPrimary = when (layout) {
+        CapCutLayout.V207 -> "H4"
         CapCutLayout.V206 -> "G4"
         CapCutLayout.V205 -> "E4"
         CapCutLayout.V203 -> "D4"
     }
     val benefitWithContext = when (layout) {
+        CapCutLayout.V207 -> "J4"
         CapCutLayout.V206 -> "I4"
         CapCutLayout.V205 -> "G4"
         CapCutLayout.V203 -> "F4"
     }
     val benefitSecondary = when (layout) {
+        CapCutLayout.V207 -> "A4"
         CapCutLayout.V206 -> "z4"
         CapCutLayout.V205 -> "x4"
         CapCutLayout.V203 -> "w4"
@@ -267,6 +282,7 @@ val watermarkRemovalTrueMethods = findMethodListDirect {
 
 val watermarkDefaultFalseMethods = findMethodListDirect {
     val targetName = when (detectCapCutLayout()) {
+        CapCutLayout.V207 -> "B2"
         CapCutLayout.V206 -> "D2"
         CapCutLayout.V205 -> "B2"
         CapCutLayout.V203 -> "A2"
@@ -433,6 +449,7 @@ val networkUtilsVpnMethod = findMethodDirect {
         semantic.single()
     } else {
         val targetName = when (detectCapCutLayout()) {
+            CapCutLayout.V207 -> "l"
             CapCutLayout.V206 -> "h"
             CapCutLayout.V205 -> "l"
             CapCutLayout.V203 -> "g"
@@ -675,6 +692,14 @@ object GoogleBillingIsSupportGooglePayFingerprint : Fingerprint(
     name = "isSupportGooglePay",
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
     returnType = "Z",
+    parameters = emptyList(),
+)
+
+object GoogleBillingCheckSupportFingerprint : Fingerprint(
+    definingClass = "Lcom/bytedance/pipo/iap/google/GoogleBillingService;",
+    name = "checkGooglePaySupport",
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "Lcom/bytedance/pipo/service/manager/iap/IapChannelSupportResult;",
     parameters = emptyList(),
 )
 

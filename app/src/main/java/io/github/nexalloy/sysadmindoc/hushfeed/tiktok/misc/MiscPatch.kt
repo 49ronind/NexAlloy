@@ -11,6 +11,7 @@ import de.robv.android.xposed.XposedHelpers
 import io.github.nexalloy.callMethodOrNull
 import io.github.nexalloy.getObjectFieldOrNull
 import io.github.nexalloy.patch
+import io.github.nexalloy.sysadmindoc.hushfeed.tiktok.privacy.WebViewBridgeGuard
 
 val SimSpoof = patch(
     name = "SIM region spoof",
@@ -235,6 +236,15 @@ private object ExternalLinkRouter {
         return null
     }
 
+    fun newsPage(source: String?): String? {
+        if (source == null) return null
+        val page = runCatching { Uri.parse(source).getQueryParameter("url") }.getOrNull() ?: return null
+        return if (page.contains("://")) page else Uri.decode(page)
+    }
+
+    fun isTikTokPage(uri: Uri): Boolean =
+        WebViewBridgeGuard.isTrustedAppPage(uri.buildUpon().scheme("https").build().toString())
+
     fun openInBrowser(context: Context?, source: String?, classLoader: ClassLoader): Boolean {
         val uri = resolveTarget(source) ?: return false
         if (context == null) return false
@@ -294,6 +304,46 @@ val OpenExternalLinks = patch(
                     ?.callMethodOrNull("getFullURL") as? String ?: return@before
                 val ctx = ExternalLinkRouter.findContextField(param.thisObject)
                 if (ExternalLinkRouter.openInBrowser(ctx, url, classLoader)) {
+                    param.result = null
+                }
+            }
+        }
+    }
+
+    runCatching {
+        NewsLinkOpenFingerprint.hookMethod {
+            before { param ->
+                val ctx = param.args.getOrNull(0) as? Context ?: return@before
+                val source = param.args.getOrNull(1) as? String ?: return@before
+                if (ExternalLinkRouter.openInBrowser(ctx, ExternalLinkRouter.newsPage(source), classLoader)) {
+                    param.result = null
+                }
+            }
+        }
+    }
+
+    runCatching {
+        ArticleStickerOpenFingerprint.hookMethod {
+            before { param ->
+                val ctx = param.args.getOrNull(0) as? Context ?: return@before
+                val url = param.args.getOrNull(1) as? String ?: return@before
+                if (ExternalLinkRouter.openInBrowser(ctx, url, classLoader)) {
+                    param.result = null
+                }
+            }
+        }
+    }
+
+    runCatching {
+        ChatLinkOpenFingerprint.hookMethod {
+            before { param ->
+                val ctx = param.args.getOrNull(0) as? Context ?: return@before
+                val source = param.args.getOrNull(1) as? String ?: return@before
+                val website = param.args.getOrNull(2) as? Boolean ?: return@before
+                if (!website) return@before
+                val uri = ExternalLinkRouter.resolveTarget(source) ?: return@before
+                if (ExternalLinkRouter.isTikTokPage(uri)) return@before
+                if (ExternalLinkRouter.openInBrowser(ctx, uri.toString(), classLoader)) {
                     param.result = null
                 }
             }

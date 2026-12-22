@@ -240,10 +240,15 @@ private fun createBillingUnavailableResult(classLoader: ClassLoader): Any? = run
     XposedHelpers.callMethod(builder, "setResponseCode", 3) // BillingResponseCode.BILLING_UNAVAILABLE
     XposedHelpers.callMethod(builder, "build")
 }.getOrElse {
-    runCatching {
-        val zzdbCls = XposedHelpers.findClass("com.android.billingclient.api.zzdb", classLoader)
-        XposedHelpers.getStaticObjectField(zzdbCls, "b")
-    }.getOrNull()
+    listOf(
+        "com.android.billingclient.api.zzdh",
+        "com.android.billingclient.api.zzdb",
+    ).firstNotNullOfOrNull { clsName ->
+        runCatching {
+            val cls = XposedHelpers.findClass(clsName, classLoader)
+            XposedHelpers.getStaticObjectField(cls, "b")
+        }.getOrNull()
+    }
 }
 
 val DisableBilling = patch(
@@ -320,5 +325,20 @@ val DisableBilling = patch(
         GoogleIapExternalIsSupportGooglePayFingerprint,
     ).forEach { fp ->
         runCatching { fp.hookMethod(returnFalse) }
+    }
+
+    runCatching {
+        val resultCls = XposedHelpers.findClassIfExists(
+            "com.bytedance.pipo.service.manager.iap.IapChannelSupportResult",
+            classLoader,
+        ) ?: return@runCatching
+        val ctor = resultCls.getDeclaredConstructor(
+            Boolean::class.javaPrimitiveType,
+            Integer::class.java,
+        ).apply { isAccessible = true }
+        val unsupported = ctor.newInstance(false, null)
+        GoogleBillingCheckSupportFingerprint.hookMethod(
+            XC_MethodReplacement.returnConstant(unsupported),
+        )
     }
 }

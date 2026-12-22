@@ -57,6 +57,7 @@ val DisableTelemetry = patch(
         NpthCoreInitTaskFingerprint,
         NpthSecondInitTaskFingerprint,
         AppLogForwardSendFingerprint,
+        MonitoringSelfReportFingerprint,
     ).forEach { fp ->
         runCatching {
             fp.hookMethod {
@@ -80,6 +81,32 @@ val DisableTelemetry = patch(
             }
             XposedBridge.hookAllMethods(implClass, "logEvent", stub)
             XposedBridge.hookAllMethods(implClass, "logLocation", stub)
+        }
+    }
+
+    // Performance monitoring SDK batch uploads -> true (delivered) so batches aren't queued for retry.
+    runCatching {
+        ::monitoringBatchSendMethods.dexMethodList.forEach { method ->
+            runCatching {
+                method.hookMethod {
+                    before { param ->
+                        param.result = true
+                    }
+                }
+            }
+        }
+    }
+
+    // Performance monitoring SDK internal error reports -> drop.
+    runCatching {
+        ::monitoringErrorSendMethods.dexMethodList.forEach { method ->
+            runCatching {
+                method.hookMethod {
+                    before { param ->
+                        param.result = null
+                    }
+                }
+            }
         }
     }
 

@@ -154,6 +154,42 @@ object AppLogForwardSendFingerprint : Fingerprint(
     },
 )
 
+private val PRIMITIVE_TYPES = setOf(
+    "boolean", "byte", "short", "char", "int", "long", "float", "double", "void",
+)
+
+private fun isMonitoringBatchParams(paramTypes: List<String>): Boolean =
+    paramTypes.size == 2 &&
+        paramTypes[0] == "java.lang.String" &&
+        paramTypes[1] !in PRIMITIVE_TYPES &&
+        !paramTypes[1].endsWith("[]")
+
+val monitoringBatchSendMethods = findMethodListDirect {
+    findMethod {
+        matcher {
+            returnType = "boolean"
+            usingStrings(listOf("dict_interval", "force_zstd_timestamp"))
+        }
+    }.filter { isMonitoringBatchParams(it.paramTypeNames) }
+        .distinctBy { it.descriptor }
+}
+
+val monitoringErrorSendMethods = findMethodListDirect {
+    findMethod {
+        matcher {
+            returnType = "void"
+            usingStrings(listOf("APM-CustomException", "http request:url:"))
+        }
+    }.filter { isMonitoringBatchParams(it.paramTypeNames) }
+        .distinctBy { it.descriptor }
+}
+
+object MonitoringSelfReportFingerprint : Fingerprint(
+    returnType = "V",
+    parameters = listOf("Ljava/lang/String;", "[B"),
+    strings = listOf("Content-Encoding", "44444"),
+)
+
 object AppLogPrioritySendFingerprint : Fingerprint(
     definingClass = "Lcom/bytedance/applog/priority/PriorityCallbackImpl;",
     name = "doHttpPost",
