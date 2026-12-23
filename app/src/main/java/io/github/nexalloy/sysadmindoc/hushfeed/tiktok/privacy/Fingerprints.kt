@@ -190,6 +190,12 @@ object MonitoringSelfReportFingerprint : Fingerprint(
     strings = listOf("Content-Encoding", "44444"),
 )
 
+object MonitoringCommandPollFingerprint : Fingerprint(
+    returnType = "V",
+    parameters = emptyList(),
+    strings = listOf("/monitor/collect/c/cloudcontrol/get", "fetchCommandImmediately: url="),
+)
+
 object AppLogPrioritySendFingerprint : Fingerprint(
     definingClass = "Lcom/bytedance/applog/priority/PriorityCallbackImpl;",
     name = "doHttpPost",

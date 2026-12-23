@@ -58,6 +58,7 @@ val DisableTelemetry = patch(
         NpthSecondInitTaskFingerprint,
         AppLogForwardSendFingerprint,
         MonitoringSelfReportFingerprint,
+        MonitoringCommandPollFingerprint,
     ).forEach { fp ->
         runCatching {
             fp.hookMethod {

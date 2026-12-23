@@ -5,6 +5,7 @@ import io.github.nexalloy.morphe.Fingerprint
 import io.github.nexalloy.morphe.Opcode
 import io.github.nexalloy.morphe.checkCast
 import io.github.nexalloy.morphe.fieldAccess
+import io.github.nexalloy.morphe.findMethodDirect
 import io.github.nexalloy.morphe.findMethodListDirect
 import io.github.nexalloy.morphe.methodCall
 import org.luckypray.dexkit.DexAccessFlags
@@ -367,3 +368,58 @@ object ProfileMinisCardViewFingerprint : Fingerprint(
     returnType = "Landroid/view/View;",
     parameters = listOf("Lcom/ss/android/ugc/profile/platform/base/data/ProfileComponentUIConfig;"),
 )
+
+// HushFeed #777: Hide "See translation" / "See original" link under captions.
+val captionSameLanguageMethod = findMethodDirect {
+    findMethod {
+        matcher {
+            accessFlags(DexAccessFlags.STATIC)
+            returnType = "boolean"
+            paramTypes(listOf("com.ss.android.ugc.aweme.feed.model.Aweme"))
+        }
+    }.single { method ->
+        val called = method.invokes.map { it.name }.toSet()
+        "getPhotoTitleLanguageCode" in called && "getDescLanguage" in called
+    }
+}
+
+object CaptionLinkStateFingerprint : Fingerprint(
+    returnType = "V",
+    parameters = listOf("L"),
+    strings = listOf("updateSeeXXXButtonText, not show translate button, state:"),
+)
+
+val captionTranslationRowMethod = findMethodDirect {
+    findMethod {
+        matcher {
+            declaredClass("com.ss.android.ugc.aweme.translation.ui.TranslationStatusAssem")
+            returnType = "void"
+        }
+    }.single { method ->
+        val p = method.paramTypeNames
+        p.size == 5 && p[1] == "boolean" && p[4] == "android.view.View"
+    }
+}
+
+// HushFeed #777: Keep caption search words plain (without dotted links).
+val captionFinishMethod = findMethodDirect {
+    findMethod {
+        matcher {
+            accessFlags(DexAccessFlags.STATIC)
+            returnType = "java.lang.CharSequence"
+            usingStrings("TRANSLATED")
+        }
+    }.single { method ->
+        val p = method.paramTypeNames
+        p.size >= 8 &&
+            p.take(6) == listOf(
+                "java.lang.CharSequence",
+                "android.content.Context",
+                "com.ss.android.ugc.aweme.feed.model.Aweme",
+                "java.util.List",
+                "java.lang.String",
+                "boolean",
+            ) &&
+            p.takeLast(2) == listOf("boolean", "int")
+    }
+}

@@ -4,6 +4,7 @@ import android.view.View
 import io.github.nexalloy.callMethodOrNull
 import io.github.nexalloy.getIntFieldOrNull
 import io.github.nexalloy.getObjectFieldOrNull
+import io.github.nexalloy.hookMethod
 import io.github.nexalloy.patch
 import io.github.nexalloy.setObjectField
 import org.json.JSONObject
@@ -659,6 +660,57 @@ val HideProfileMinisCard = patch(
         ProfileMinisCardViewFingerprint.hookMethod {
             before { param ->
                 param.result = null
+            }
+        }
+    }
+}
+
+val HideCaptionTranslateLink = patch(
+    name = "Hide caption translation link",
+    description = "Hides 'See translation' / 'See original' links under video and photo captions without reserving blank space (HushFeed #777).",
+    use = false,
+) {
+    runCatching {
+        val sameMethod = ::captionSameLanguageMethod.method
+        val stateMethod = CaptionLinkStateFingerprint.method
+        if (sameMethod.declaringClass == stateMethod.declaringClass) {
+            sameMethod.hookMethod {
+                before { param ->
+                    param.result = true
+                }
+            }
+            stateMethod.hookMethod {
+                before { param ->
+                    if (param.args.isNotEmpty()) {
+                        param.args[param.args.lastIndex] = null
+                    }
+                }
+            }
+        }
+    }
+    runCatching {
+        ::captionTranslationRowMethod.hookMethod {
+            before { param ->
+                if (param.args.size > 1 && param.args[1] is Boolean) {
+                    param.args[1] = true
+                }
+            }
+        }
+    }
+}
+
+val HideCaptionSearchWords = patch(
+    name = "Keep caption search words plain",
+    description = "Removes dotted search-word links inside video and photo captions so words stay plain text (HushFeed #777).",
+    use = false,
+) {
+    runCatching {
+        ::captionFinishMethod.hookMethod {
+            before { param ->
+                val flagIdx = param.args.size - 2
+                if (flagIdx >= 0 && param.args[flagIdx] is Boolean) {
+                    param.args[flagIdx] = true
+                }
             }
         }
     }
