@@ -226,6 +226,8 @@ object OrbuServerTypeBaseUrlFingerprint : Fingerprint(
     parameters = emptyList(),
 )
 
+private const val NON_CONCRETE_MASK = DexAccessFlags.ABSTRACT or DexAccessFlags.NATIVE
+
 val orbuServerConfigInits = findMethodListDirect {
     findMethod {
         matcher {
@@ -233,6 +235,10 @@ val orbuServerConfigInits = findMethodListDirect {
             name = "<init>"
             paramCount(min = 2)
         }
+    }.filter {
+        (it.accessFlags and NON_CONCRETE_MASK) == 0 &&
+            it.paramTypeNames.getOrNull(0) == "ttp.orbu.sdk.configuration.model.ServerAPIType" &&
+            it.paramTypeNames.getOrNull(1) == "java.lang.String"
     }
 }
 
@@ -298,10 +304,11 @@ val storyViewReporters = findMethodListDirect {
     findClass {
         matcher { className("StoryApi", StringMatchType.EndsWith) }
     }.findMethod {
-        matcher {
-            returnType = "void"
-        }
-    }.filter { it.name in setOf("reportStoryViewed", "reportUserInteraction", "reportStoryReveal") }
+        matcher {}
+    }.filter {
+        (it.accessFlags and NON_CONCRETE_MASK) == 0 &&
+            it.name in setOf("reportStoryViewed", "reportUserInteraction", "reportStoryReveal")
+    }.distinctBy { it.descriptor }
 }
 
 val profileViewReporters = findMethodListDirect {
@@ -310,9 +317,10 @@ val profileViewReporters = findMethodListDirect {
     }.findMethod {
         matcher {
             name = "reportView"
-            returnType = "void"
         }
-    }
+    }.filter {
+        (it.accessFlags and NON_CONCRETE_MASK) == 0
+    }.distinctBy { it.descriptor }
 }
 
 val typingStatusReporters = findMethodListDirect {
@@ -323,7 +331,7 @@ val typingStatusReporters = findMethodListDirect {
             returnType = "void"
             paramTypes("java.lang.String")
         }
-    }
+    }.filter { (it.accessFlags and NON_CONCRETE_MASK) == 0 }
 }
 
 object AwemeStatsSenderFingerprint : Fingerprint(
@@ -361,7 +369,7 @@ val chatRequestSendMethods = findMethodListDirect {
             returnType = "long"
             paramTypes(listOf("int", "com.bytedance.im.core.proto.RequestBody", null, "java.lang.Object[]"))
         }
-    }.filter { (it.accessFlags and DexAccessFlags.FINAL) == 0 }
+    }.filter { (it.accessFlags and (DexAccessFlags.FINAL or NON_CONCRETE_MASK)) == 0 }
 }
 
 object ChatRequestSendWithHeadersFingerprint : Fingerprint(

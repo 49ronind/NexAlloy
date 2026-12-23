@@ -53,14 +53,29 @@ object FeedApiFetchFingerprint : Fingerprint(
 )
 
 val splashAdPreloadMethods = findMethodListDirect {
-    findClass {
-        matcher {
-            addInterface("com.bytedance.ies.ugc.aweme.commercialize.splash.service.ISplashAdService")
+    val preloadNames = FeedApiFetchFingerprint().invokes
+        .filter {
+            it.className == "com.bytedance.ies.ugc.aweme.commercialize.splash.service.ISplashAdService" &&
+                it.paramTypeNames == listOf("java.util.List")
         }
-    }.findMethod {
-        matcher {
-            paramTypes("java.util.List")
-        }
+        .map { it.name }
+        .toSet()
+
+    if (preloadNames.isEmpty()) {
+        emptyList()
+    } else {
+        findClass {
+            matcher {
+                addInterface("com.bytedance.ies.ugc.aweme.commercialize.splash.service.ISplashAdService")
+            }
+        }.findMethod {
+            matcher {
+                paramTypes("java.util.List")
+            }
+        }.filter {
+            (it.accessFlags and (DexAccessFlags.ABSTRACT or DexAccessFlags.NATIVE)) == 0 &&
+                it.name in preloadNames
+        }.distinctBy { it.descriptor }
     }
 }
 

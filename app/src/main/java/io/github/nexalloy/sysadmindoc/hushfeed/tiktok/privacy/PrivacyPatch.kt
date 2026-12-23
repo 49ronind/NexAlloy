@@ -7,9 +7,12 @@ import de.robv.android.xposed.XposedHelpers
 import io.github.nexalloy.callMethodOrNull
 import io.github.nexalloy.getIntFieldOrNull
 import io.github.nexalloy.getObjectFieldOrNull
+import io.github.nexalloy.hookMethod
 import io.github.nexalloy.patch
 import org.json.JSONObject
+import java.lang.reflect.Method
 import java.lang.reflect.Modifier
+import java.lang.reflect.Proxy
 import java.util.Locale
 
 private const val LOCAL_TELEMETRY_URL = "https://localhost/"
@@ -171,11 +174,13 @@ val DisableTelemetry = patch(
     }
     runCatching {
         ::orbuServerConfigInits.dexMethodList.forEach { init ->
-            init.hookMethod {
-                before { param ->
-                    val url = param.args.getOrNull(1) as? String ?: return@before
-                    val rewritten = sanitizeOrbuUrl(url)
-                    if (rewritten != url) param.args[1] = rewritten
+            runCatching {
+                init.hookMethod {
+                    before { param ->
+                        val url = param.args.getOrNull(1) as? String ?: return@before
+                        val rewritten = sanitizeOrbuUrl(url)
+                        if (rewritten != url) param.args[1] = rewritten
+                    }
                 }
             }
         }
@@ -331,6 +336,73 @@ private fun isStoryAweme(aweme: Any?): Boolean {
     return type == 40 || type == 45
 }
 
+private val GHOST_NOOP_SENTINEL = Any()
+private val REACTIVE_EMPTY_FACTORIES = listOf("empty", "complete", "never")
+
+private fun resolveGhostSilentResult(method: Method, classLoader: ClassLoader): Any? {
+    val returnType = method.returnType
+    if (returnType == Void.TYPE) return null
+
+    if (returnType == Any::class.java &&
+        method.parameterTypes.lastOrNull()?.name == "kotlin.coroutines.Continuation"
+    ) {
+        return resolveTargetUnit(classLoader) ?: GHOST_NOOP_SENTINEL
+    }
+
+    // RxJava types (Observable/Flowable/Maybe.empty, Completable.complete, Single.never).
+    for (factoryName in REACTIVE_EMPTY_FACTORIES) {
+        val factory = returnType.methods.firstOrNull { m ->
+            Modifier.isStatic(m.modifiers) &&
+                Modifier.isPublic(m.modifiers) &&
+                m.name == factoryName &&
+                m.parameterTypes.isEmpty() &&
+                returnType.isAssignableFrom(m.returnType)
+        }
+        if (factory != null) {
+            val instance = runCatching { factory.invoke(null) }.getOrNull()
+            if (instance != null) return instance
+        }
+    }
+
+    // Retrofit / TTNet Call interface -> no-op proxy so callers can safely chain enqueue/cancel.
+    if (returnType.isInterface &&
+        returnType.methods.any { it.name == "enqueue" && it.parameterTypes.size == 1 }
+    ) {
+        val proxyLoader = returnType.classLoader ?: classLoader
+        return runCatching {
+            Proxy.newProxyInstance(proxyLoader, arrayOf(returnType)) { proxy, m, args ->
+                when (m.name) {
+                    "toString" -> "GhostModeNoOpCall"
+                    "hashCode" -> System.identityHashCode(proxy)
+                    "equals" -> proxy === args?.getOrNull(0)
+                    "isCanceled", "isExecuted" -> true
+                    "clone" -> proxy
+                    "enqueue", "cancel" -> null
+                    else -> when (m.returnType) {
+                        Boolean::class.javaPrimitiveType -> false
+                        Int::class.javaPrimitiveType -> 0
+                        Long::class.javaPrimitiveType -> 0L
+                        else -> null
+                    }
+                }
+            }
+        }.getOrDefault(GHOST_NOOP_SENTINEL)
+    }
+
+    // Fail-safe: never fabricate null for an unknown non-void reactive return type.
+    return GHOST_NOOP_SENTINEL
+}
+
+private fun hookGhostReporter(method: Method, classLoader: ClassLoader) {
+    val silent = resolveGhostSilentResult(method, classLoader)
+    if (silent === GHOST_NOOP_SENTINEL) return
+    method.hookMethod {
+        before { param ->
+            param.result = silent
+        }
+    }
+}
+
 val GhostMode = patch(
     name = "Ghost mode",
     description = "Hides story views, profile visits, typing indicators, and online activity status (HushFeed).",
@@ -338,27 +410,21 @@ val GhostMode = patch(
 ) {
     runCatching {
         ::storyViewReporters.dexMethodList.forEach { method ->
-            method.hookMethod {
-                before { param ->
-                    param.result = null
-                }
-            }
+            runCatching { hookGhostReporter(method.toMethod(), classLoader) }
         }
     }
     runCatching {
         ::profileViewReporters.dexMethodList.forEach { method ->
-            method.hookMethod {
-                before { param ->
-                    param.result = null
-                }
-            }
+            runCatching { hookGhostReporter(method.toMethod(), classLoader) }
         }
     }
     runCatching {
         ::typingStatusReporters.dexMethodList.forEach { method ->
-            method.hookMethod {
-                before { param ->
-                    param.result = null
+            runCatching {
+                method.hookMethod {
+                    before { param ->
+                        param.result = null
+                    }
                 }
             }
         }
@@ -404,10 +470,12 @@ val HideReadReceipts = patch(
 ) {
     runCatching {
         ::chatRequestSendMethods.dexMethodList.forEach { method ->
-            method.hookMethod {
-                before { param ->
-                    if (isReadReceiptRequest(param.args.getOrNull(1))) {
-                        param.result = 0L
+            runCatching {
+                method.hookMethod {
+                    before { param ->
+                        if (isReadReceiptRequest(param.args.getOrNull(1))) {
+                            param.result = 0L
+                        }
                     }
                 }
             }

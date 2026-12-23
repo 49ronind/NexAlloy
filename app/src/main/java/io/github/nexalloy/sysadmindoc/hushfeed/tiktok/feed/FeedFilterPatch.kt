@@ -339,10 +339,12 @@ private val FeedFilterCore = patch(
     // Intercept TopView splash preload handoff before ISplashAdService schedules preload tasks.
     runCatching {
         ::splashAdPreloadMethods.dexMethodList.forEach { method ->
-            method.hookMethod {
-                before { param ->
-                    if (FeedFilterConfig.removeAds) {
-                        param.args[0] = emptyList<Any>()
+            runCatching {
+                method.hookMethod {
+                    before { param ->
+                        if (FeedFilterConfig.removeAds) {
+                            param.args[0] = emptyList<Any>()
+                        }
                     }
                 }
             }
