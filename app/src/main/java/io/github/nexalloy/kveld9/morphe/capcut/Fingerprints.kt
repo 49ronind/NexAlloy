@@ -11,6 +11,8 @@ import org.luckypray.dexkit.DexKitBridge
 import org.luckypray.dexkit.query.enums.StringMatchType
 import org.luckypray.dexkit.result.MethodData
 
+private const val NON_CONCRETE_MASK = DexAccessFlags.ABSTRACT or DexAccessFlags.NATIVE
+
 private fun MethodData.references(token: String): Boolean =
     invokes.any { it.descriptor.contains(token) } ||
         instructions.any { ins ->
@@ -96,7 +98,7 @@ val businessManagerVipGateMethods = findMethodListDirect {
             declaredClass(BUSINESS_MANAGER_CLASS)
             returnType = "boolean"
         }
-    }
+    }.filter { (it.accessFlags and NON_CONCRETE_MASK) == 0 }
     buildList {
         candidates.firstOrNull {
             it.paramCount == 0 && (it.references("RightLevel") || it.references("isAnyVIP"))
@@ -151,8 +153,9 @@ val ultraHdExportGateMethods = findMethodListDirect {
                 paramCount = 0
             }
         }.filter {
-            it.references("ITemplateExportUltraHdBusinessFunction") ||
-                it.references("LvOneClickExportUltraHdConfigs")
+            (it.accessFlags and NON_CONCRETE_MASK) == 0 &&
+                (it.references("ITemplateExportUltraHdBusinessFunction") ||
+                    it.references("LvOneClickExportUltraHdConfigs"))
         }
     }.distinctBy { it.descriptor }
 
@@ -183,7 +186,9 @@ val ultraHdExportGateMethods = findMethodListDirect {
                 }
             }
         }
-        (byUltraHd + byOneClick).distinctBy { it.descriptor }
+        (byUltraHd + byOneClick)
+            .filter { (it.accessFlags and NON_CONCRETE_MASK) == 0 }
+            .distinctBy { it.descriptor }
     }
 }
 
@@ -227,7 +232,7 @@ val watermarkRemovalTrueMethods = findMethodListDirect {
             accessFlags(DexAccessFlags.PUBLIC or DexAccessFlags.FINAL)
             returnType = "boolean"
         }
-    }
+    }.filter { (it.accessFlags and NON_CONCRETE_MASK) == 0 }
     val layout = detectCapCutLayout(candidates) ?: return@findMethodListDirect emptyList()
     val scenePrimary = when (layout) {
         CapCutLayout.V207 -> "G4"
@@ -282,8 +287,7 @@ val watermarkRemovalTrueMethods = findMethodListDirect {
 
 val watermarkDefaultFalseMethods = findMethodListDirect {
     val targetName = when (detectCapCutLayout()) {
-        CapCutLayout.V207 -> "B2"
-        CapCutLayout.V206 -> "D2"
+        CapCutLayout.V207, CapCutLayout.V206 -> "D2"
         CapCutLayout.V205 -> "B2"
         CapCutLayout.V203 -> "A2"
         null -> return@findMethodListDirect emptyList()
@@ -296,7 +300,8 @@ val watermarkDefaultFalseMethods = findMethodListDirect {
             returnType = "boolean"
             paramCount = 0
         }
-    }.distinctBy { it.descriptor }
+    }.filter { (it.accessFlags and NON_CONCRETE_MASK) == 0 }
+        .distinctBy { it.descriptor }
 }
 
 object EditConfigEndingFingerprint : Fingerprint(
@@ -320,7 +325,7 @@ val cutSameTemplateTrueMethods = findMethodListDirect {
             returnType = "boolean"
             paramCount = 0
         }
-    }
+    }.filter { (it.accessFlags and NON_CONCRETE_MASK) == 0 }
     buildList {
         candidates.firstOrNull {
             it.references("IGeneralTemplatePaidExportFunction") &&
@@ -342,7 +347,7 @@ val cutSameTemplateFalseMethods = findMethodListDirect {
             returnType = "boolean"
             paramCount = 0
         }
-    }
+    }.filter { (it.accessFlags and NON_CONCRETE_MASK) == 0 }
     buildList {
         candidates.firstOrNull { it.references("isPaidExportTemplate") }?.let(::add)
         candidates.firstOrNull { it.references("CommerceRewardAdInfo") }?.let(::add)
@@ -449,8 +454,7 @@ val networkUtilsVpnMethod = findMethodDirect {
         semantic.single()
     } else {
         val targetName = when (detectCapCutLayout()) {
-            CapCutLayout.V207 -> "l"
-            CapCutLayout.V206 -> "h"
+            CapCutLayout.V207, CapCutLayout.V206 -> "h"
             CapCutLayout.V205 -> "l"
             CapCutLayout.V203 -> "g"
             null -> error("Unknown CapCut layout for NetworkUtils VPN fallback")
