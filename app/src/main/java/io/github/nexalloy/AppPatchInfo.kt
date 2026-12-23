@@ -18,6 +18,7 @@ import io.github.nexalloy.epxec.morphe.freereels.FreeReelsPatches
 import io.github.nexalloy.kveld9.morphe.capcut.CapCutPatches
 import io.github.nexalloy.heval99.morphe.truecaller.TruecallerPatches
 import io.github.nexalloy.rushiranpise.morphe.dramabox.DramaBoxPatches
+import io.github.nexalloy.hxreborn.morphe.terabox.TeraBoxPatches
 
 internal const val YOUTUBE_PACKAGE_NAME = "com.google.android.youtube"
 
@@ -63,6 +64,7 @@ val appPatchConfigurations: List<AppPatchInfo> = listOf(
     AppPatchInfo("CapCut", "com.lemon.lvoverseas", CapCutPatches),
     AppPatchInfo("Truecaller", "com.truecaller", TruecallerPatches),
     AppPatchInfo("DramaBox", "com.storymatrix.drama", DramaBoxPatches),
+    AppPatchInfo("TeraBox", "com.dubox.drive", TeraBoxPatches),
 )
 
 internal val appPatchesByPackage: Map<String, AppPatchInfo> =
