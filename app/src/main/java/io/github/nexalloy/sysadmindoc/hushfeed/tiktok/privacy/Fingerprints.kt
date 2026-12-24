@@ -3,11 +3,14 @@ package io.github.nexalloy.sysadmindoc.hushfeed.tiktok.privacy
 import io.github.nexalloy.morphe.AccessFlags
 import io.github.nexalloy.morphe.Fingerprint
 import io.github.nexalloy.morphe.fieldAccess
+import io.github.nexalloy.morphe.findFieldDirect
 import io.github.nexalloy.morphe.findMethodDirect
 import io.github.nexalloy.morphe.findMethodListDirect
 import io.github.nexalloy.morphe.methodCall
 import org.luckypray.dexkit.DexAccessFlags
+import org.luckypray.dexkit.DexKitBridge
 import org.luckypray.dexkit.query.enums.StringMatchType
+import org.luckypray.dexkit.result.FieldData
 
 private const val APP_LOG_DESC = "Lcom/bytedance/applog/AppLog;"
 private const val APPS_FLYER_DESC = "Lcom/appsflyer/AppsFlyerLib;"
@@ -321,6 +324,62 @@ val profileViewReporters = findMethodListDirect {
     }.filter {
         (it.accessFlags and NON_CONCRETE_MASK) == 0
     }.distinctBy { it.descriptor }
+}
+
+private fun DexKitBridge.findSilentRxSingletonField(baseClassName: String): FieldData? {
+    val candidates = findClass {
+        matcher {
+            superClass(baseClassName)
+            accessFlags(DexAccessFlags.FINAL)
+        }
+    }
+    return candidates.mapNotNull { cls ->
+        // Require zero instance fields and a static final singleton field of self or base type.
+        if (cls.fields.any { (it.accessFlags and DexAccessFlags.STATIC) == 0 }) return@mapNotNull null
+        val singleton = cls.fields.firstOrNull { f ->
+            val flags = f.accessFlags
+            (flags and DexAccessFlags.STATIC) != 0 &&
+                (flags and DexAccessFlags.FINAL) != 0 &&
+                (f.typeName == cls.name || f.typeName == baseClassName)
+        } ?: return@mapNotNull null
+        val virtualMethods = cls.methods.filter {
+            it.isMethod && (it.accessFlags and DexAccessFlags.STATIC) == 0
+        }
+        if (virtualMethods.size > 2) return@mapNotNull null
+        val subscribe = virtualMethods.firstOrNull {
+            it.returnTypeName == "void" && it.paramCount == 1
+        } ?: return@mapNotNull null
+        val ins = subscribe.instructions
+        val hasComplete = ins.any { it.methodRef?.name == "complete" }
+        val hasNever = ins.any { it.fieldRef?.name == "NEVER" }
+        val hasOnSubscribe = ins.any { it.methodRef?.name == "onSubscribe" }
+        if (!hasComplete && !hasNever && !hasOnSubscribe) return@mapNotNull null
+        val touchesApp = ins.any {
+            val owner = it.methodRef?.className ?: return@any false
+            owner.startsWith("com.ss.android.") || owner.startsWith("com.bytedance.")
+        }
+        if (touchesApp) return@mapNotNull null
+        val score = when {
+            hasComplete -> 0
+            hasNever -> 1
+            else -> 2
+        }
+        score to singleton
+    }.minByOrNull { it.first }?.second
+}
+
+val profileViewSilentField = findFieldDirect {
+    val reporter = profileViewReporters().firstOrNull()
+        ?: error("GhostMode: no concrete ProfileViewerApiService.reportView found")
+    findSilentRxSingletonField(reporter.returnTypeName)
+        ?: error("GhostMode: no silent Rx singleton for ${reporter.returnTypeName}")
+}
+
+val storyViewSilentField = findFieldDirect {
+    val reporter = storyViewReporters().firstOrNull { it.name == "reportStoryViewed" }
+        ?: error("GhostMode: no concrete StoryApi.reportStoryViewed found")
+    findSilentRxSingletonField(reporter.returnTypeName)
+        ?: error("GhostMode: no silent Rx singleton for ${reporter.returnTypeName}")
 }
 
 val typingStatusReporters = findMethodListDirect {

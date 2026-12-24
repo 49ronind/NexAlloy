@@ -393,14 +393,34 @@ private fun resolveGhostSilentResult(method: Method, classLoader: ClassLoader): 
     return GHOST_NOOP_SENTINEL
 }
 
-private fun hookGhostReporter(method: Method, classLoader: ClassLoader) {
-    val silent = resolveGhostSilentResult(method, classLoader)
-    if (silent === GHOST_NOOP_SENTINEL) return
+private fun hookGhostReporter(
+    method: Method,
+    classLoader: ClassLoader,
+    rxSingletonProvider: () -> Any? = { null },
+) {
+    var mode = "direct"
+    var silent = resolveGhostSilentResult(method, classLoader)
+    if (silent === GHOST_NOOP_SENTINEL) {
+        val fallback = runCatching { rxSingletonProvider() }.getOrNull()
+        if (fallback != null && method.returnType.isInstance(fallback)) {
+            silent = fallback
+            mode = "rx-singleton:${fallback.javaClass.name}"
+        }
+    }
+    if (silent === GHOST_NOOP_SENTINEL) {
+        XposedBridge.log(
+            "NexAlloy GhostMode: skipped ${method.declaringClass.name}.${method.name} -> ${method.returnType.name} (no silent result)",
+        )
+        return
+    }
     method.hookMethod {
         before { param ->
             param.result = silent
         }
     }
+    XposedBridge.log(
+        "NexAlloy GhostMode: hooked ${method.declaringClass.name}.${method.name} -> ${method.returnType.name} ($mode)",
+    )
 }
 
 val GhostMode = patch(
@@ -409,13 +429,37 @@ val GhostMode = patch(
     use = false,
 ) {
     runCatching {
-        ::storyViewReporters.dexMethodList.forEach { method ->
-            runCatching { hookGhostReporter(method.toMethod(), classLoader) }
+        val storyMethods = ::storyViewReporters.dexMethodList
+        if (storyMethods.isEmpty()) {
+            XposedBridge.log("NexAlloy GhostMode: storyViewReporters matched 0 methods")
+        }
+        storyMethods.forEach { method ->
+            runCatching {
+                hookGhostReporter(method.toMethod(), classLoader) {
+                    if (method.name == "reportStoryViewed") {
+                        ::storyViewSilentField.field.apply { isAccessible = true }.get(null)
+                    } else {
+                        null
+                    }
+                }
+            }.onFailure { err ->
+                XposedBridge.log("NexAlloy GhostMode: failed story hook ${method.descriptor}: ${err.message}")
+            }
         }
     }
     runCatching {
-        ::profileViewReporters.dexMethodList.forEach { method ->
-            runCatching { hookGhostReporter(method.toMethod(), classLoader) }
+        val profileMethods = ::profileViewReporters.dexMethodList
+        if (profileMethods.isEmpty()) {
+            XposedBridge.log("NexAlloy GhostMode: profileViewReporters matched 0 methods")
+        }
+        profileMethods.forEach { method ->
+            runCatching {
+                hookGhostReporter(method.toMethod(), classLoader) {
+                    ::profileViewSilentField.field.apply { isAccessible = true }.get(null)
+                }
+            }.onFailure { err ->
+                XposedBridge.log("NexAlloy GhostMode: failed profile hook ${method.descriptor}: ${err.message}")
+            }
         }
     }
     runCatching {
