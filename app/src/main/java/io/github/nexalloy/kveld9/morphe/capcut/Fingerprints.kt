@@ -200,6 +200,25 @@ val ultraHdExportGateMethods = findMethodListDirect {
     }
 }
 
+private const val RESOLUTION_BIZ_CLASS = "com.vega.subscription.biz.function.ResolutionBusinessFunction"
+
+// Regular-edit 1080p/2K/4K VIP gate (checks SubscribeStrategy.featureLevel().isAnyVIP(), bypassing BusinessManager.G/C).
+val resolutionVipRequiredMethod = findMethodDirect {
+    findMethod {
+        matcher {
+            declaredClass(RESOLUTION_BIZ_CLASS)
+            returnType = "boolean"
+            paramTypes(listOf(BENEFIT_RESOURCE_CLASS))
+        }
+    }.filter {
+        (it.accessFlags and NON_CONCRETE_MASK) == 0 &&
+            it.references("getSubscribeStrategy") &&
+            it.references("featureLevel") &&
+            it.references("isAnyVIP") &&
+            !it.references("VipEntranceConfig")
+    }.single()
+}
+
 // =============================================================================
 // 3. Remove Watermark
 // =============================================================================

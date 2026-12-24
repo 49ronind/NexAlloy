@@ -1,6 +1,7 @@
 package io.github.nexalloy.kveld9.morphe.capcut
 
 import de.robv.android.xposed.XC_MethodReplacement
+import de.robv.android.xposed.XposedBridge
 import io.github.nexalloy.patch
 
 val UnlockPremium = patch(
@@ -31,14 +32,25 @@ val UnlockPremium = patch(
 
 val UnlockUltraHdExport = patch(
     name = "Unlock Ultra HD Export",
-    description = "Forces CapCut Ultra HD / high-resolution export gates unlocked so 4K export options stay available.",
+    description = "Forces CapCut Ultra HD / high-resolution export gates unlocked so 4K export options stay available on templates and regular edits.",
 ) {
     val returnTrue = XC_MethodReplacement.returnConstant(true)
+    val returnFalse = XC_MethodReplacement.returnConstant(false)
 
     runCatching {
         ::ultraHdExportGateMethods.dexMethodList.forEach { method ->
             runCatching { method.hookMethod(returnTrue) }
         }
+    }
+
+    runCatching {
+        val method = ::resolutionVipRequiredMethod.dexMethod
+        method.hookMethod(returnFalse)
+        XposedBridge.log(
+            "NexAlloy: CapCut UnlockUltraHdExport hooked ${method.className}.${method.name}${method.methodSign} -> false",
+        )
+    }.onFailure {
+        XposedBridge.log("NexAlloy: CapCut UnlockUltraHdExport skipped ResolutionBusinessFunction (${it.message})")
     }
 }
 
