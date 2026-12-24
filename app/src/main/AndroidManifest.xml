@@ -28,6 +28,7 @@
         <package android:name="com.truecaller" />
         <package android:name="com.storymatrix.drama" />
         <package android:name="com.dubox.drive" />
+        <package android:name="com.dashdramas" />
     </queries>
 
     <application
