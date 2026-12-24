@@ -2,9 +2,11 @@ package io.github.nexalloy.kveld9.morphe.capcut
 
 import io.github.nexalloy.morphe.AccessFlags
 import io.github.nexalloy.morphe.Fingerprint
+import io.github.nexalloy.morphe.Opcode
 import io.github.nexalloy.morphe.StringComparisonType
 import io.github.nexalloy.morphe.findMethodDirect
 import io.github.nexalloy.morphe.findMethodListDirect
+import io.github.nexalloy.morphe.opcodeEnum
 import io.github.nexalloy.morphe.string
 import org.luckypray.dexkit.DexAccessFlags
 import org.luckypray.dexkit.DexKitBridge
@@ -107,7 +109,9 @@ val businessManagerVipGateMethods = findMethodListDirect {
             it.paramCount == 0 &&
                 it.references("UserViewModel") &&
                 !it.references("isAnyVIP") &&
-                !it.references("RightLevel")
+                !it.references("RightLevel") &&
+                // Skip bitmask checks like A() ((h & 0x2) != 0); target the full h != 0 VIP gate (D()).
+                it.instructions.none { ins -> ins.opcodeEnum == Opcode.AND_INT_LIT8 }
         }?.let(::add)
         candidates.firstOrNull {
             it.paramTypeNames == listOf("boolean") &&
@@ -154,6 +158,7 @@ val ultraHdExportGateMethods = findMethodListDirect {
             }
         }.filter {
             (it.accessFlags and NON_CONCRETE_MASK) == 0 &&
+                !it.references("LvOneClickExportUltraHdPosition") &&
                 (it.references("ITemplateExportUltraHdBusinessFunction") ||
                     it.references("LvOneClickExportUltraHdConfigs"))
         }
@@ -187,7 +192,10 @@ val ultraHdExportGateMethods = findMethodListDirect {
             }
         }
         (byUltraHd + byOneClick)
-            .filter { (it.accessFlags and NON_CONCRETE_MASK) == 0 }
+            .filter {
+                (it.accessFlags and NON_CONCRETE_MASK) == 0 &&
+                    !it.references("LvOneClickExportUltraHdPosition")
+            }
             .distinctBy { it.descriptor }
     }
 }
