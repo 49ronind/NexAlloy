@@ -2,11 +2,102 @@ package io.github.nexalloy.mightymich.morphe.mydrama
 
 import de.robv.android.xposed.XC_MethodReplacement
 import de.robv.android.xposed.XposedBridge
+import io.github.nexalloy.getObjectFieldOrNull
 import io.github.nexalloy.patch
+import io.github.nexalloy.setObjectField
+import java.lang.reflect.Constructor
+import java.util.concurrent.atomic.AtomicBoolean
+
+private const val PREMIUM_ACCESS_LEVEL_ID = "premium"
+private const val ACCESS_LEVEL_CLASS = "com.adapty.models.AdaptyProfile\$AccessLevel"
+private const val IMMUTABLE_MAP_CLASS = "com.adapty.utils.ImmutableMap"
+
+private object AdaptyPremiumInjector {
+    private val loggedOnce = AtomicBoolean(false)
+
+    @Volatile
+    private var cachedAccessLevelCtor: Constructor<*>? = null
+
+    @Volatile
+    private var cachedImmutableMapCtor: Constructor<*>? = null
+
+    @Suppress("UNCHECKED_CAST")
+    fun inject(existingImmutableMap: Any?, classLoader: ClassLoader): Any? = runCatching {
+        val baseMap = existingImmutableMap?.getObjectFieldOrNull("map") as? Map<Any?, Any?>
+        val merged = LinkedHashMap<Any?, Any?>()
+        if (baseMap != null) merged.putAll(baseMap)
+        if (!merged.containsKey(PREMIUM_ACCESS_LEVEL_ID)) {
+            val accessLevelCtor = cachedAccessLevelCtor ?: classLoader.loadClass(ACCESS_LEVEL_CLASS)
+                .getDeclaredConstructor(
+                    String::class.java, // id
+                    Boolean::class.javaPrimitiveType, // isActive
+                    String::class.java, // vendorProductId
+                    String::class.java, // offerId
+                    String::class.java, // store
+                    String::class.java, // activatedAt
+                    String::class.java, // startsAt
+                    String::class.java, // renewedAt
+                    String::class.java, // expiresAt
+                    Boolean::class.javaPrimitiveType, // isLifetime
+                    String::class.java, // cancellationReason
+                    Boolean::class.javaPrimitiveType, // isRefund
+                    String::class.java, // activeIntroductoryOfferType
+                    String::class.java, // activePromotionalOfferType
+                    String::class.java, // activePromotionalOfferId
+                    Boolean::class.javaPrimitiveType, // willRenew
+                    Boolean::class.javaPrimitiveType, // isInGracePeriod
+                    String::class.java, // unsubscribedAt
+                    String::class.java, // billingIssueDetectedAt
+                ).also {
+                    it.isAccessible = true
+                    cachedAccessLevelCtor = it
+                }
+            val fakeLevel = accessLevelCtor.newInstance(
+                PREMIUM_ACCESS_LEVEL_ID,
+                true,
+                "premium_yearly",
+                null,
+                "play_store",
+                "2025-01-01T00:00:00.000Z",
+                "2025-01-01T00:00:00.000Z",
+                "2026-01-01T00:00:00.000Z",
+                "2099-12-31T23:59:59.000Z",
+                true,
+                null,
+                false,
+                null,
+                null,
+                null,
+                true,
+                false,
+                null,
+                null,
+            )
+            merged[PREMIUM_ACCESS_LEVEL_ID] = fakeLevel
+        }
+        val mapCtor = cachedImmutableMapCtor ?: classLoader.loadClass(IMMUTABLE_MAP_CLASS)
+            .getDeclaredConstructor(Map::class.java).also {
+                it.isAccessible = true
+                cachedImmutableMapCtor = it
+            }
+        val updated = mapCtor.newInstance(merged)
+        if (loggedOnce.compareAndSet(false, true)) {
+            XposedBridge.log(
+                "NexAlloy: My Drama injected synthetic '$PREMIUM_ACCESS_LEVEL_ID' AccessLevel " +
+                    "(serverKeys=${baseMap?.keys?.joinToString() ?: "null"})",
+            )
+        }
+        updated
+    }.onFailure {
+        if (loggedOnce.compareAndSet(false, true)) {
+            XposedBridge.log("NexAlloy: My Drama AccessLevel injection failed (${it.message})")
+        }
+    }.getOrNull()
+}
 
 val UnlockPremium = patch(
     name = "Unlock Premium",
-    description = "Forces Adapty access levels, subscriptions, and local app VIP getters active/lifetime (server-side episode locks may remain).",
+    description = "Forces Adapty access levels, injects a synthetic 'premium' AccessLevel for React Native/Hermes, and hooks local app VIP getters (server-side episode locks may remain).",
 ) {
     val returnTrue = XC_MethodReplacement.returnConstant(true)
     val returnFalse = XC_MethodReplacement.returnConstant(false)
@@ -14,6 +105,7 @@ val UnlockPremium = patch(
     var primaryCount = 0
     var fallbackCount = 0
     var appVipCount = 0
+    var profileCount = 0
 
     runCatching {
         val trueMethods = ::adaptyPrimaryTrueMethods.dexMethodList
@@ -31,6 +123,38 @@ val UnlockPremium = patch(
             runCatching {
                 method.hookMethod(returnFalse)
                 primaryCount++
+            }
+        }
+    }
+
+    runCatching {
+        val inits = ::adaptyProfileInits.dexMethodList
+        inits.forEach { method ->
+            runCatching {
+                method.hookMethod {
+                    after { param ->
+                        val profile = param.thisObject ?: return@after
+                        val existing = profile.getObjectFieldOrNull("accessLevels")
+                        val updated = AdaptyPremiumInjector.inject(existing, classLoader) ?: return@after
+                        profile.setObjectField("accessLevels", updated)
+                    }
+                }
+                profileCount++
+            }
+        }
+    }
+
+    runCatching {
+        val getters = ::adaptyProfileAccessLevelGetters.dexMethodList
+        getters.forEach { method ->
+            runCatching {
+                method.hookMethod {
+                    after { param ->
+                        val updated = AdaptyPremiumInjector.inject(param.result, classLoader) ?: return@after
+                        param.result = updated
+                    }
+                }
+                profileCount++
             }
         }
     }
@@ -58,6 +182,6 @@ val UnlockPremium = patch(
     }
 
     XposedBridge.log(
-        "NexAlloy: My Drama UnlockPremium hooked primary=$primaryCount fallback=$fallbackCount appVip=$appVipCount",
+        "NexAlloy: My Drama UnlockPremium hooked primary=$primaryCount profile=$profileCount fallback=$fallbackCount appVip=$appVipCount",
     )
 }

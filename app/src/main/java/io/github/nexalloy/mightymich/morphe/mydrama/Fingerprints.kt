@@ -113,3 +113,26 @@ val myDramaAppVipTrueMethods = findMethodListDirect {
         }
     }.distinctBy { it.descriptor }
 }
+
+private const val ADAPTY_PROFILE_CLASS = "com.adapty.models.AdaptyProfile"
+
+val adaptyProfileInits = findMethodListDirect {
+    findMethod {
+        matcher {
+            declaredClass(ADAPTY_PROFILE_CLASS)
+            name = "<init>"
+        }
+    }.filter { (it.accessFlags and NON_CONCRETE_MASK) == 0 }
+        .distinctBy { it.descriptor }
+}
+
+val adaptyProfileAccessLevelGetters = findMethodListDirect {
+    findMethod {
+        matcher {
+            declaredClass(ADAPTY_PROFILE_CLASS)
+            name = "getAccessLevels"
+            paramCount = 0
+        }
+    }.filter { (it.accessFlags and NON_CONCRETE_MASK) == 0 }
+        .distinctBy { it.descriptor }
+}
