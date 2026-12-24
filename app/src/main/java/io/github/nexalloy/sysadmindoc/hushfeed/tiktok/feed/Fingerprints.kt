@@ -438,3 +438,132 @@ val captionFinishMethod = findMethodDirect {
             p.takeLast(2) == listOf("boolean", "int")
     }
 }
+
+// HushFeed #777 (fc25323b): Also hide "See translation" on photo posts via TranslationControlsAssem.
+private const val TRANSLATION_CONTROLS_CLASS =
+    "com.ss.android.ugc.aweme.translation.ui.TranslationControlsAssem"
+private const val TRANSLATION_CONTROLS_DESC =
+    "Lcom/ss/android/ugc/aweme/translation/ui/TranslationControlsAssem;"
+private const val NON_CONCRETE_MASK = DexAccessFlags.ABSTRACT or DexAccessFlags.NATIVE
+
+object TranslationControlsPlaceFingerprint : Fingerprint(
+    definingClass = TRANSLATION_CONTROLS_DESC,
+    returnType = "V",
+    parameters = listOf("Z"),
+    strings = listOf("translation_controls"),
+)
+
+val translationControlsRowCallMethod = findMethodDirect {
+    findMethod {
+        matcher {
+            declaredClass(TRANSLATION_CONTROLS_CLASS)
+            returnType = "void"
+            paramTypes(listOf("boolean"))
+        }
+    }.filter {
+        (it.accessFlags and NON_CONCRETE_MASK) == 0
+    }.single { method ->
+        method.invokes.any { call ->
+            call.name == "<init>" &&
+                call.paramTypeNames.size == 3 &&
+                call.paramTypeNames[0] == TRANSLATION_CONTROLS_CLASS &&
+                call.paramTypeNames[1] == "boolean"
+        }
+    }
+}
+
+// HushFeed #777 (2b546f1e & 4c496416): Aweme bottom banners getter ("bottom_banner_*").
+object AwemeBannersFingerprint : Fingerprint(
+    definingClass = AWEME_DESC,
+    name = "getBanners",
+    returnType = "Ljava/util/List;",
+    parameters = emptyList(),
+)
+
+// HushFeed #777 (2b546f1e): "Search · <words>" bottom bar triggers without a search banner.
+private val SEARCH_BAR_TRIGGER_SUFFIXES = listOf(
+    "FeedSearchBottomBarAssemTrigger",
+    "FeedSearchBottomBarAssemTriggerV2",
+    "AdFeedSearchBottomBarAssemTrigger",
+)
+
+val searchBarTriggerMethods = findMethodListDirect {
+    SEARCH_BAR_TRIGGER_SUFFIXES.flatMap { classSuffix ->
+        findMethod {
+            matcher {
+                declaredClass {
+                    className(".$classSuffix", StringMatchType.EndsWith)
+                }
+                returnType = "boolean"
+                paramTypes(listOf(VIDEO_ITEM_PARAMS_CLASS))
+            }
+        }.filter {
+            it.declaredClassName.endsWith(".$classSuffix") &&
+                (it.accessFlags and (DexAccessFlags.STATIC or DexAccessFlags.ABSTRACT or DexAccessFlags.NATIVE)) == 0
+        }.singleOrNull()
+            ?.let(::listOf)
+            .orEmpty()
+    }.distinctBy { it.descriptor }
+}
+
+// HushFeed #777 (4c496416): "Contains AI-generated media" bottom-label triggers.
+private val AI_LABEL_TRIGGER_CLASSES = listOf(
+    "com.ss.android.ugc.feed.platform.cell.interact.info.bottomlabel.label.AIGCBottomLabelTriggerAssem",
+    "com.ss.android.ugc.aweme.commercialize.feed.assem.bottomlabel.AdAIGCBottomLabelTriggerAssem",
+)
+
+val aiLabelMountMethods = findMethodListDirect {
+    val questionName = findMethod {
+        matcher {
+            declaredClass(BASE_CELL_TRIGGER_CLASS)
+            returnType = "boolean"
+            paramTypes(listOf(VIDEO_ITEM_PARAMS_CLASS))
+        }
+    }.filter { (it.accessFlags and DexAccessFlags.ABSTRACT) != 0 }
+        .singleOrNull()
+        ?.name
+        ?: return@findMethodListDirect emptyList()
+
+    AI_LABEL_TRIGGER_CLASSES.flatMap { triggerClass ->
+        findMethod {
+            matcher {
+                declaredClass(triggerClass)
+                name = questionName
+                returnType = "boolean"
+                paramTypes(listOf(VIDEO_ITEM_PARAMS_CLASS))
+            }
+        }.filter { (it.accessFlags and NON_CONCRETE_MASK) == 0 }
+            .singleOrNull()
+            ?.let(::listOf)
+            .orEmpty()
+    }.distinctBy { it.descriptor }
+}
+
+// HushFeed #777 (4c496416): Single Follow button trigger under videos from friend/follow pages.
+private const val FOLLOW_BUTTON_TRIGGER_CLASS =
+    "com.ss.android.ugc.aweme.feed.assem.ffpbutton.FollowButtonFFPTrigger"
+
+val followButtonMountMethods = findMethodListDirect {
+    val questionName = findMethod {
+        matcher {
+            declaredClass(BASE_CELL_TRIGGER_CLASS)
+            returnType = "boolean"
+            paramTypes(listOf(VIDEO_ITEM_PARAMS_CLASS))
+        }
+    }.filter { (it.accessFlags and DexAccessFlags.ABSTRACT) != 0 }
+        .singleOrNull()
+        ?.name
+        ?: return@findMethodListDirect emptyList()
+
+    findMethod {
+        matcher {
+            declaredClass(FOLLOW_BUTTON_TRIGGER_CLASS)
+            name = questionName
+            returnType = "boolean"
+            paramTypes(listOf(VIDEO_ITEM_PARAMS_CLASS))
+        }
+    }.filter { (it.accessFlags and NON_CONCRETE_MASK) == 0 }
+        .singleOrNull()
+        ?.let(::listOf)
+        .orEmpty()
+}

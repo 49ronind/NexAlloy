@@ -1,6 +1,9 @@
 package io.github.nexalloy.sysadmindoc.hushfeed.tiktok.interaction
 
 import android.app.Activity
+import android.app.Dialog
+import android.content.Context
+import android.content.ContextWrapper
 import android.os.Build
 import android.view.Window
 import android.view.WindowManager
@@ -8,6 +11,7 @@ import de.robv.android.xposed.XC_MethodHook
 import de.robv.android.xposed.XposedBridge
 import io.github.nexalloy.patch
 import io.github.nexalloy.sysadmindoc.hushfeed.tiktok.playback.appAbBooleanGetterMethods
+import java.lang.ref.WeakReference
 
 val DisableScreenCaptureDetection = patch(
     name = "Disable screen capture detection",
@@ -70,9 +74,34 @@ val DisableLongPressQuickShare = patch(
 
 private const val HOLD_FIRST_GATE = "feed_speed_up_increase_priority"
 
+private object HoldMenuGuard {
+    @Volatile
+    private var openRef: WeakReference<Dialog> = WeakReference(null)
+
+    private fun activityOf(context: Context?): Activity? {
+        var ctx = context
+        while (ctx is ContextWrapper) {
+            if (ctx is Activity) return ctx
+            ctx = ctx.baseContext
+        }
+        return null
+    }
+
+    fun shouldSkip(menu: Dialog): Boolean {
+        val first = openRef.get()
+        if (first != null && first !== menu && first.isShowing &&
+            activityOf(first.context) === activityOf(menu.context)
+        ) {
+            return true
+        }
+        openRef = WeakReference(menu)
+        return false
+    }
+}
+
 val KeepHoldOffActionButtons = patch(
     name = "Keep long-press speed off action buttons",
-    description = "Prevents holding Like, Comment, or Share from simultaneously triggering 2x hold-speed playback on 48.2.1+ (HushFeed).",
+    description = "Prevents holding Like, Comment, or Share from triggering 2x hold-speed playback and blocks duplicate held-video menus (HushFeed).",
 ) {
     runCatching {
         ::appAbBooleanGetterMethods.dexMethodList.forEach { method ->
@@ -122,6 +151,20 @@ val KeepHoldOffActionButtons = patch(
                 }
             }
         }
+    }
+
+    // HushFeed #782/#330: Prevent duplicate held-video menus stacked on the same Activity.
+    runCatching {
+        ::holdMenuShowMethod.hookMethod {
+            before { param ->
+                val dialog = param.thisObject as? Dialog ?: return@before
+                if (HoldMenuGuard.shouldSkip(dialog)) {
+                    param.result = null
+                }
+            }
+        }
+    }.onFailure {
+        XposedBridge.log("NexAlloy: TikTok KeepHoldOffActionButtons skipped HoldMenu (${it.message})")
     }
 }
 

@@ -137,3 +137,39 @@ val videoDiggHoldGateMethods = findMethodListDirect {
         }.filter { it.descriptor in invokedDescriptors }
     }
 }
+
+// HushFeed #782/#330 (b12727cd): Prevent duplicate held-video option dialogs on the same screen.
+private val HOLD_MENU_PARAMS = listOf(
+    "androidx.fragment.app.Fragment",
+    "android.content.Context",
+    "com.ss.android.ugc.aweme.feed.model.Aweme",
+    "java.lang.String",
+)
+
+val holdMenuShowMethod = findMethodDirect {
+    val serviceMethod = findMethod {
+        matcher {
+            declaredClass("com.ss.android.ugc.aweme.services.BusinessComponentServiceImpl")
+            name = "newOptionsDialog"
+            returnType = "android.app.Dialog"
+            paramTypes(HOLD_MENU_PARAMS)
+        }
+    }.single()
+    val menuClassName = serviceMethod.instructions
+        .filter { it.opcodeEnum == Opcode.INVOKE_STATIC || it.opcodeEnum == Opcode.INVOKE_STATIC_RANGE }
+        .mapNotNull { it.methodRef }
+        .filter { it.paramTypeNames == HOLD_MENU_PARAMS }
+        .distinctBy { "${it.className}.${it.name}${it.methodSign}" }
+        .single()
+        .returnTypeName
+    findMethod {
+        matcher {
+            declaredClass(menuClassName)
+            name = "show"
+            returnType = "void"
+            paramCount = 0
+        }
+    }.filter {
+        (it.accessFlags and (DexAccessFlags.ABSTRACT or DexAccessFlags.NATIVE)) == 0
+    }.single()
+}

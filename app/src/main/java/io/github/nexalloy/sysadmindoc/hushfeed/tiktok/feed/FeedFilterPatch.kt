@@ -1,6 +1,7 @@
 package io.github.nexalloy.sysadmindoc.hushfeed.tiktok.feed
 
 import android.view.View
+import de.robv.android.xposed.XposedBridge
 import io.github.nexalloy.callMethodOrNull
 import io.github.nexalloy.getIntFieldOrNull
 import io.github.nexalloy.getObjectFieldOrNull
@@ -699,6 +700,28 @@ val HideCaptionTranslateLink = patch(
             }
         }
     }
+    runCatching {
+        TranslationControlsPlaceFingerprint.hookMethod {
+            before { param ->
+                if (param.args.isNotEmpty() && param.args[0] is Boolean) {
+                    param.args[0] = false
+                }
+            }
+        }
+    }.onFailure {
+        XposedBridge.log("NexAlloy: TikTok HideCaptionTranslateLink skipped TranslationControlsPlace (${it.message})")
+    }
+    runCatching {
+        ::translationControlsRowCallMethod.hookMethod {
+            before { param ->
+                if (param.args.isNotEmpty() && param.args[0] is Boolean) {
+                    param.args[0] = false
+                }
+            }
+        }
+    }.onFailure {
+        XposedBridge.log("NexAlloy: TikTok HideCaptionTranslateLink skipped TranslationControlsRowCall (${it.message})")
+    }
 }
 
 val HideCaptionSearchWords = patch(
@@ -715,5 +738,140 @@ val HideCaptionSearchWords = patch(
                 }
             }
         }
+    }
+}
+
+private object BottomBannerFilterConfig {
+    @Volatile var hideSearchBanner: Boolean = false
+    @Volatile var hideAiBanner: Boolean = false
+}
+
+private const val SEARCH_BANNER_KEY = "bottom_banner_search_rs"
+private val AI_BANNER_KEYS = setOf("bottom_banner_aigc_underlabel", "bottom_banner_aigc_overlabel")
+
+private val BottomBannerFilterCore = patch(
+    name = "Bottom banner filter core",
+    description = "Shared Aweme.getBanners() filter for bottom search and AI banners (HushFeed #777).",
+) {
+    runCatching {
+        AwemeBannersFingerprint.hookMethod {
+            after { param ->
+                val hideSearch = BottomBannerFilterConfig.hideSearchBanner
+                val hideAi = BottomBannerFilterConfig.hideAiBanner
+                if (!hideSearch && !hideAi) return@after
+                val banners = param.result as? List<*> ?: return@after
+                if (banners.isEmpty()) return@after
+                var kept: ArrayList<Any?>? = null
+                for (i in banners.indices) {
+                    val banner = banners[i]
+                    val componentKey = banner
+                        ?.getObjectFieldOrNull("bannerKey")
+                        ?.getObjectFieldOrNull("componentKey") as? String
+                    val drop = (hideSearch && componentKey == SEARCH_BANNER_KEY) ||
+                        (hideAi && componentKey != null && componentKey in AI_BANNER_KEYS)
+                    if (drop) {
+                        if (kept == null) {
+                            kept = ArrayList(banners.size - 1)
+                            for (j in 0 until i) kept.add(banners[j])
+                        }
+                    } else if (kept != null) {
+                        kept.add(banner)
+                    }
+                }
+                if (kept != null) {
+                    param.result = kept
+                }
+            }
+        }
+    }.onFailure {
+        XposedBridge.log("NexAlloy: TikTok BottomBannerFilterCore skipped Aweme.getBanners (${it.message})")
+    }
+}
+
+val HideBottomSearchBar = patch(
+    name = "Hide search bar below videos",
+    description = "Hides the 'Search · <words>' bottom bar and search banners under feed videos (HushFeed #777).",
+    use = false,
+) {
+    BottomBannerFilterConfig.hideSearchBanner = true
+    dependsOn(BottomBannerFilterCore)
+    runCatching {
+        val methods = ::searchBarTriggerMethods.dexMethodList
+        if (methods.isEmpty()) {
+            XposedBridge.log("NexAlloy: TikTok HideBottomSearchBar matched 0 trigger methods")
+        } else {
+            var hooked = 0
+            methods.forEach { method ->
+                runCatching {
+                    method.hookMethod {
+                        before { param ->
+                            param.result = false
+                        }
+                    }
+                    hooked++
+                }
+            }
+            XposedBridge.log("NexAlloy: TikTok HideBottomSearchBar hooked $hooked/${methods.size} trigger methods")
+        }
+    }.onFailure {
+        XposedBridge.log("NexAlloy: TikTok HideBottomSearchBar failed (${it.message})")
+    }
+}
+
+val HideAiLabel = patch(
+    name = "Hide AI-generated labels",
+    description = "Hides 'Contains AI-generated media' caption labels and viewer AI banners on videos and ads (HushFeed #777).",
+    use = false,
+) {
+    BottomBannerFilterConfig.hideAiBanner = true
+    dependsOn(BottomBannerFilterCore)
+    runCatching {
+        val methods = ::aiLabelMountMethods.dexMethodList
+        if (methods.isEmpty()) {
+            XposedBridge.log("NexAlloy: TikTok HideAiLabel matched 0 trigger methods")
+        } else {
+            var hooked = 0
+            methods.forEach { method ->
+                runCatching {
+                    method.hookMethod {
+                        before { param ->
+                            param.result = false
+                        }
+                    }
+                    hooked++
+                }
+            }
+            XposedBridge.log("NexAlloy: TikTok HideAiLabel hooked $hooked/${methods.size} trigger methods")
+        }
+    }.onFailure {
+        XposedBridge.log("NexAlloy: TikTok HideAiLabel failed (${it.message})")
+    }
+}
+
+val HideFollowButtonOverlay = patch(
+    name = "Hide single Follow button",
+    description = "Hides the standalone Follow button shown under videos opened from friend or follow pages (HushFeed #777).",
+    use = false,
+) {
+    runCatching {
+        val methods = ::followButtonMountMethods.dexMethodList
+        if (methods.isEmpty()) {
+            XposedBridge.log("NexAlloy: TikTok HideFollowButtonOverlay matched 0 trigger methods")
+        } else {
+            var hooked = 0
+            methods.forEach { method ->
+                runCatching {
+                    method.hookMethod {
+                        before { param ->
+                            param.result = false
+                        }
+                    }
+                    hooked++
+                }
+            }
+            XposedBridge.log("NexAlloy: TikTok HideFollowButtonOverlay hooked $hooked/${methods.size} trigger methods")
+        }
+    }.onFailure {
+        XposedBridge.log("NexAlloy: TikTok HideFollowButtonOverlay failed (${it.message})")
     }
 }
