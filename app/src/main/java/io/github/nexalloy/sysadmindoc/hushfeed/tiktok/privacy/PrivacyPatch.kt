@@ -443,7 +443,7 @@ val GhostMode = patch(
                     }
                 }
             }.onFailure { err ->
-                XposedBridge.log("NexAlloy GhostMode: failed story hook ${method.descriptor}: ${err.message}")
+                XposedBridge.log("NexAlloy GhostMode: failed story hook ${method.className}.${method.name}${method.methodSign}: ${err.message}")
             }
         }
     }
@@ -458,7 +458,7 @@ val GhostMode = patch(
                     ::profileViewSilentField.field.apply { isAccessible = true }.get(null)
                 }
             }.onFailure { err ->
-                XposedBridge.log("NexAlloy GhostMode: failed profile hook ${method.descriptor}: ${err.message}")
+                XposedBridge.log("NexAlloy GhostMode: failed profile hook ${method.className}.${method.name}${method.methodSign}: ${err.message}")
             }
         }
     }
