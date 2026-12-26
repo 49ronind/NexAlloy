@@ -20,6 +20,7 @@ import io.github.nexalloy.heval99.morphe.truecaller.TruecallerPatches
 import io.github.nexalloy.rushiranpise.morphe.dramabox.DramaBoxPatches
 import io.github.nexalloy.hxreborn.morphe.terabox.TeraBoxPatches
 import io.github.nexalloy.mightymich.morphe.mydrama.MyDramaPatches
+import io.github.nexalloy.hxreborn.morphe.tradingview.TradingViewPatches
 
 internal const val YOUTUBE_PACKAGE_NAME = "com.google.android.youtube"
 
@@ -67,6 +68,7 @@ val appPatchConfigurations: List<AppPatchInfo> = listOf(
     AppPatchInfo("DramaBox", "com.storymatrix.drama", DramaBoxPatches),
     AppPatchInfo("TeraBox", "com.dubox.drive", TeraBoxPatches),
     AppPatchInfo("My Drama", "com.dashdramas", MyDramaPatches),
+    AppPatchInfo("TradingView", "com.tradingview.tradingviewapp", TradingViewPatches),
 )
 
 internal val appPatchesByPackage: Map<String, AppPatchInfo> =

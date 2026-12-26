@@ -29,6 +29,7 @@
         <package android:name="com.storymatrix.drama" />
         <package android:name="com.dubox.drive" />
         <package android:name="com.dashdramas" />
+        <package android:name="com.tradingview.tradingviewapp" />
     </queries>
 
     <application
