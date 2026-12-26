@@ -377,7 +377,7 @@ internal val chipTabLayoutSetTabsDefaultMethod = findMethodDirect {
             declaredClass(CHIP_TAB_LAYOUT)
             name = "setTabs\$default"
             returnType = "void"
-            paramCount(6)
+            paramCount(7)
         }
     }.singleOrNull {
         (it.accessFlags and NON_CONCRETE_MASK) == 0 &&
