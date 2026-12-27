@@ -9,6 +9,11 @@ import io.github.nexalloy.hookMethod
 import io.github.nexalloy.patch
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier
+import java.util.concurrent.atomic.AtomicInteger
+
+private object ChartRefreshState {
+    val holdMillis = AtomicInteger(0)
+}
 
 private val BLOCKED_ANALYTICS_HOSTS = setOf(
     "telemetry.tradingview.com",
@@ -66,7 +71,13 @@ val UnlockChartFeatures = patch(
                         boundaryClass.isAssignableFrom(it.type)
                     }?.apply { isAccessible = true } ?: return@after
                     val boundary = boundaryField.get(wrapper) ?: return@after
-                    addJs.invoke(boundary, TRADINGVIEW_PLAN_LIMITS_JS, origins)
+                    val holdMs = ChartRefreshState.holdMillis.get()
+                    val script = if (holdMs > 0) {
+                        "window.hxChartRefreshMs=$holdMs;\n$TRADINGVIEW_PLAN_LIMITS_JS"
+                    } else {
+                        TRADINGVIEW_PLAN_LIMITS_JS
+                    }
+                    addJs.invoke(boundary, script, origins)
                 }.onFailure {
                     XposedBridge.log("NexAlloy: TradingView UnlockChartFeatures inject failed (${it.message})")
                 }
@@ -77,6 +88,20 @@ val UnlockChartFeatures = patch(
         XposedBridge.log("NexAlloy: TradingView UnlockChartFeatures failed (${it.message})")
     }
 }
+
+private fun chartRefreshPatch(seconds: Int) = patch(
+    name = "Limit chart refresh to ${seconds}s",
+    description = "Throttles live chart updates to every $seconds seconds to reduce CPU and battery use. Requires Unlock chart features; longest enabled limit wins.",
+    use = false,
+) {
+    val ms = seconds * 1000
+    val effective = ChartRefreshState.holdMillis.accumulateAndGet(ms) { a, b -> maxOf(a, b) }
+    XposedBridge.log("NexAlloy: TradingView ChartRefresh requested ${ms}ms (effective=${effective}ms)")
+}
+
+val ChartRefresh2s = chartRefreshPatch(2)
+val ChartRefresh5s = chartRefreshPatch(5)
+val ChartRefresh10s = chartRefreshPatch(10)
 
 val HideAds = patch(
     name = "Hide ads",
